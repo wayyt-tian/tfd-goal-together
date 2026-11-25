@@ -39,8 +39,8 @@
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/release.py",
-      "bytes": 11736,
-      "sha256": "35ddf2c2e463a97ba49cb3dacaa0c06adfa7258a2a85edc7379f1d0dc43fb83d"
+      "bytes": 12076,
+      "sha256": "d18198dca1defc0c217328f09059c2998d964ae1b4bc00ab5fd2f4ef546e3e7f"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/server.py",
@@ -249,8 +249,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 5859,
-      "sha256": "e712e77aac3099e3472a988f1377994f2403ba539db568bd8f85d07b13622e5b"
+      "bytes": 6579,
+      "sha256": "ebf1c3c7fecba633ffe3be8ca172af6565a1edc66180c62aab8481626a89187b"
     },
     {
       "path": "docs/examples/README.md",
@@ -536,6 +536,16 @@
       "path": "docs/validation/month-filter-20261125/验收结果.md",
       "bytes": 2138,
       "sha256": "377b2ecbaffdec3d5f041cfee8650cfbe9fe1ae4623a58adeb39bca5dfd52505"
+    },
+    {
+      "path": "docs/validation/month-filter-release-20261125/result.json",
+      "bytes": 2662,
+      "sha256": "30318744a46a8e25e007c546bf173163e19e150fd0fe690eb39ca80ed7abec6d"
+    },
+    {
+      "path": "docs/validation/month-filter-release-20261125/上线结果.md",
+      "bytes": 3232,
+      "sha256": "180d8d9be954cc555238d86b7ea4721a78d1e5b4b29573aa6bf698875d3d3907"
     },
     {
       "path": "docs/validation/original-v0.3/app-tests.txt",
@@ -849,8 +859,8 @@
     },
     {
       "path": "tests/test-release.py",
-      "bytes": 28615,
-      "sha256": "886440117207a14a8b9ce35caa368ee24ee484d2aad7d6d58bb18dd8c27c9702"
+      "bytes": 29917,
+      "sha256": "1ad76192b8900e70726369a7de1087069e55b574e8412e7827802075a1a90f33"
     },
     {
       "path": "tests/test-scale.cjs",

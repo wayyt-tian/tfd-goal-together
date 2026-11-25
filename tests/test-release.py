@@ -170,6 +170,17 @@ class ReleaseTests(unittest.TestCase):
                             server.verify_cleanup_ready(config)
                         verify.assert_not_called()
 
+    def test_image_save_uses_platform_only_when_explicit_and_supported(self):
+        references = ['goal-together-app:fixture', 'postgres:16-alpine']
+        destination = Path('/tmp/fixture image.tar')
+        for platform, help_text, expected in [('linux/amd64', 'Options:\n --platform string', ['--platform', 'linux/amd64']), ('linux/amd64', 'Options:\n -o, --output string', []), (None, 'Options:\n --platform string', [])]:
+            with self.subTest(platform=platform, supports_platform='--platform' in help_text), patch.object(server, 'run', return_value=help_text) as command:
+                self.assertEqual(release.image_save_command(destination, references, platform=platform), ['docker', 'image', 'save', *expected, '-o', str(destination), *references])
+                if platform:
+                    command.assert_called_once_with(['docker', 'image', 'save', '--help'])
+                else:
+                    command.assert_not_called()
+
     def test_local_image_archive_survives_transfer_temporary_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
@@ -181,14 +192,18 @@ class ReleaseTests(unittest.TestCase):
             commit = release.git(project, 'rev-parse', 'HEAD').decode().strip()
             metadata = {'release': 'fixture', 'commit': commit}
             def fake_run(args, **kwargs):
+                if args[1:4] == ['image', 'save', '--help']:
+                    return 'Options:\n --platform string'
                 if args[1:3] == ['image', 'save']:
                     Path(args[args.index('-o') + 1]).write_bytes(b'recoverable-image')
                 if args[1:3] == ['image', 'inspect']:
                     return json.dumps({'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64'})
                 return ''
-            with tempfile.TemporaryDirectory() as transfer, patch.object(server, 'verify_source'), patch.object(server, 'run', side_effect=fake_run), patch.dict(release.os.environ, {'DOCKER_DEFAULT_PLATFORM': 'linux/amd64'}), patch.object(server, 'inspect_images', wraps=server.inspect_images) as inspect:
+            with tempfile.TemporaryDirectory() as transfer, patch.object(server, 'verify_source'), patch.object(server, 'run', side_effect=fake_run) as commands, patch.dict(release.os.environ, {'DOCKER_DEFAULT_PLATFORM': 'linux/amd64'}), patch.object(server, 'inspect_images', wraps=server.inspect_images) as inspect:
                 artifacts, _ = release.build_local(project, commit, CONFIG, metadata, transfer)
                 inspect.assert_called_once_with(['goal-together-app:fixture'], platform='linux/amd64')
+                save = next(call.args[0] for call in commands.call_args_list if call.args[0][1:4] == ['image', 'save', '--platform'])
+                self.assertEqual(save[3:5], ['--platform', 'linux/amd64'])
                 saved = artifacts['image.tar']
             self.assertEqual(saved.read_bytes(), b'recoverable-image')
             self.assertEqual(saved.stat().st_mode & 0o777, 0o600)

@@ -118,6 +118,14 @@ def make_bundle(project, commit, config, metadata, destination, source=False, ar
                     output.addfile(member, contents)
 
 
+def image_save_command(destination, references, platform=None):
+    from server import run
+    command = ['docker', 'image', 'save']
+    if platform and '--platform' in run([*command, '--help']):
+        command.extend(['--platform', platform])
+    return [*command, '-o', str(destination), *references]
+
+
 def build_local(project, commit, config, metadata, temporary):
     from server import verify_source, run, inspect_images, local_build_platform, local_go_environment, LABEL, OWNER, REPOSITORY
     temporary = Path(temporary)
@@ -146,7 +154,7 @@ def build_local(project, commit, config, metadata, temporary):
     image_tar = logs / 'image.tar'
     image_tar.touch(mode=0o600, exist_ok=False)
     # 同时携带数据库基础镜像，服务器无需联网拉取镜像或安装依赖。
-    run(['docker', 'image', 'save', '-o', str(image_tar), image, 'postgres:16-alpine'])
+    run(image_save_command(image_tar, [image, 'postgres:16-alpine'], platform=os.environ.get('DOCKER_DEFAULT_PLATFORM')))
     digest = hashlib.sha256()
     with image_tar.open('rb') as data:
         for chunk in iter(lambda: data.read(1024 * 1024), b''):
