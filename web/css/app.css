@@ -115,7 +115,7 @@ summary::marker { content: ''; }
 .brand img { height: 30px; width: auto; display: block; }
 .brand-sub { font-size: 13px; font-weight: 600; color: var(--ink-2); padding-left: 12px; border-left: 1px solid var(--line-2); line-height: 1.2; }
 .nav { display: flex; gap: 2px; }
-.nav a { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 12px; color: var(--ink-2); font-weight: 600; font-size: 14.5px; transition: background .15s, color .15s; }
+.nav a { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 12px; color: var(--ink-2); font-weight: 600; font-size: 14.5px; white-space: nowrap; transition: background .15s, color .15s; }
 .nav a:hover { background: rgba(255, 255, 255, .7); color: var(--ink); }
 .nav a.on { background: #fff; color: var(--ink); box-shadow: var(--shadow-1); }
 .nav a.on .i { color: var(--brand); }
@@ -819,6 +819,10 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
 }
 @media (max-width: 900px) {
   .topbar-inner { gap: 12px; }
+  .nav a { padding-inline: 8px; }
+  a.live { width: 32px; padding: 0; justify-content: center; }
+  a.live span, .new-btn span { display: none; }
+  .new-btn { width: 32px; padding: 0; }
   .goal-head { grid-template-columns: minmax(0, 1fr); }
   .gh-side { flex-direction: row; justify-content: flex-start; min-width: 0; }
   .gh-side .ring { width: 84px; height: 84px; }

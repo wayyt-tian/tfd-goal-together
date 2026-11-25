@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS = {
   watchLine: 0.15
 };
 const SIGNALS = new Set(['ok', 'watch', 'help']);
+// 历史 OK 代表已知悉；只在读取和幂等比较时归为“收到”，原始数据保持不变。
+const publicReaction = reaction => reaction === 'ok' ? 'get' : reaction;
 const DAY = 86400000;
 const dayNum = s => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10))) / DAY;
 const round4 = v => Math.round(v * 10000) / 10000;
@@ -387,7 +389,7 @@ function createGoalDomain(ctx) {
     } = visibility(user);
     return [...visible.entries()].map(([id, mode]) => publicGoal(user, m.goals.get(id), m, mode));
   }
-  function publicEvent(user, row, cheerCounts, mine) {
+  function publicEvent(user, row, cheerCounts, mine, reactions = new Map()) {
     const payload = JSON.parse(row.payload || '{}');
     return {
       seq: row.seq,
@@ -398,7 +400,8 @@ function createGoalDomain(ctx) {
       refId: row.ref_id,
       data: payload,
       cheers: cheerCounts.get(row.seq) || 0,
-      cheered: mine.has(row.seq)
+      cheered: mine.has(row.seq),
+      reactions: reactions.get(row.seq) || []
     };
   }
   const FEED_TYPES = ['goal.created', 'goal.split', 'goal.updated', 'goal.archived', 'goal.restored', 'goal.done', 'goal.reopened', 'goal.achieved', 'checkin.created', 'member.joined', 'member.added'];
@@ -416,9 +419,11 @@ function createGoalDomain(ctx) {
     subtree = false,
     filter = 'all',
     personId = null,
-    month = null
+    month = null,
+    eventSeq = null
   } = {}) {
     const range = selectedMonthRange(month);
+    if (eventSeq !== null) requireCondition(Number.isSafeInteger(Number(eventSeq)) && Number(eventSeq) > 0, '动态编号无效。');
     const m = model();
     const {
       visible,
@@ -438,6 +443,7 @@ function createGoalDomain(ctx) {
     if (!allowed.length) return { items: [], next: null };
     const clauses = ['type=ANY(?::text[])','goal_id=ANY(?::text[])'];
     const params = [FEED_TYPES,allowed];
+    if(eventSeq !== null){clauses.push('seq=?');params.push(Number(eventSeq));}
     if(before){clauses.push('seq<?');params.push(Number(before));}
     if(after){clauses.push('seq>?');params.push(Number(after));}
     const ownerFor = id => '(actor_id=? OR goal_id IN (SELECT id FROM goals WHERE owner_id=?) OR payload->\'ownerIds\' @> ?::jsonb)';
@@ -449,18 +455,117 @@ function createGoalDomain(ctx) {
     const want = Math.min(100,Math.max(1,Number(limit)||30));
     const out = await db.many(`SELECT * FROM events WHERE ${clauses.join(' AND ')} ORDER BY seq DESC LIMIT ?`,...params,want);
     const cursor = out.at(-1)?.seq || null;
-    const seqs = out.map(row => row.seq);
-    const cheerCounts = new Map(),
-      mine = new Set();
-    if (seqs.length) {
-      const marks = seqs.map(() => '?').join(',');
-      for (const row of await db.many(`SELECT event_seq, COUNT(*) AS n FROM cheers WHERE event_seq IN (${marks}) GROUP BY event_seq`, ...seqs)) cheerCounts.set(row.event_seq, row.n);
-      for (const row of await db.many(`SELECT event_seq FROM cheers WHERE user_id=? AND event_seq IN (${marks})`, user.id, ...seqs)) mine.add(row.event_seq);
-    }
     return {
-      items: out.map(row => publicEvent(user, row, cheerCounts, mine)),
+      items: await publicEvents(user, out),
       next: out.length >= want ? cursor : null
     };
+  }
+  async function publicEvents(user, rows) {
+    const seqs = rows.map(row => row.seq);
+    const cheerCounts = new Map(), mine = new Set(), reactions = new Map();
+    if (seqs.length) {
+      for (const row of await db.many('SELECT event_seq, COUNT(*) AS n FROM cheers WHERE event_seq=ANY(?::bigint[]) GROUP BY event_seq', seqs)) cheerCounts.set(row.event_seq, row.n);
+      for (const row of await db.many('SELECT event_seq FROM cheers WHERE user_id=? AND event_seq=ANY(?::bigint[])', user.id, seqs)) mine.add(row.event_seq);
+      for (const row of await db.many('SELECT event_seq,reaction,user_id FROM event_reactions WHERE event_seq=ANY(?::bigint[]) ORDER BY created_at,user_id', seqs)) {
+        if (!reactions.has(row.event_seq)) reactions.set(row.event_seq, []);
+        const groups = reactions.get(row.event_seq);
+        const key = publicReaction(row.reaction);
+        let group = groups.find(item => item.key === key);
+        if (!group) groups.push(group = { key, userIds: [] });
+        group.userIds.push(row.user_id);
+      }
+    }
+    return rows.map(row => publicEvent(user, row, cheerCounts, mine, reactions));
+  }
+
+  // ---------- 评论提及、回复和站内通知 ----------
+  function mentionCandidates(user, goalId, query = '') {
+    const goal = model().goals.get(goalId);
+    requireCondition(goal && !goal.archived_at && canSee(user, goal), '目标不存在。', 404);
+    const needle = typeof query === 'string' ? query.trim().toLocaleLowerCase().slice(0, 80) : '';
+    return peopleList().filter(person => person.active && person.id !== user.id && canSee(userById(person.id), goal) && (!needle || `${person.name} ${person.dept}`.toLocaleLowerCase().includes(needle))).map(({id,name,dept}) => ({id,name,dept}));
+  }
+  function validatedMentions(user, goal, body, note) {
+    if (body.mentions === undefined) return [];
+    requireCondition(Array.isArray(body.mentions) && body.mentions.length <= 10, '每条评论最多提及 10 位同事。');
+    let end = 0;
+    const mentions = body.mentions.map(item => {
+      requireCondition(item && Number.isSafeInteger(item.userId) && Number.isInteger(item.start) && Number.isInteger(item.end) && item.start >= end && item.start >= 0 && item.end > item.start && item.end <= note.length, '提及的位置无效，请重新选择同事。');
+      const colleague = userById(item.userId);
+      requireCondition(colleague && colleague.active && colleague.id !== user.id && canSee(colleague, goal), '所选同事当前无法查看此目标，请重新选择。', 400);
+      requireCondition(note.slice(item.start,item.end) === '@' + colleague.name, '提及内容已改变，请重新选择同事。');
+      end = item.end;
+      return { userId: colleague.id, start:item.start, end:item.end, name:colleague.name };
+    });
+    return mentions;
+  }
+  async function effectiveComment(user, seq, goalId = null) {
+    requireCondition(Number.isSafeInteger(Number(seq)) && Number(seq) > 0, '评论编号无效。');
+    const event = await db.one("SELECT e.* FROM events e JOIN checkins c ON c.id=e.ref_id WHERE e.seq=? AND e.type='checkin.created' AND c.voided_at IS NULL", Number(seq));
+    const goal = event && model().goals.get(event.goal_id);
+    requireCondition(goal && !goal.archived_at && canSee(user, goal) && (!goalId || goal.id === goalId), '这条评论不存在或已撤回。', 404);
+    return event;
+  }
+  async function addNotification(userId, actorId, kind, eventSeq, sourceSeq = null, reaction = null) {
+    if (userId === actorId || !userById(userId)?.active) return;
+    await db.run('INSERT INTO notifications(user_id,actor_id,kind,event_seq,source_event_seq,reaction,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,kind,event_seq,actor_id) WHERE inactive=0 DO NOTHING', userId, actorId, kind, eventSeq, sourceSeq, reaction, now());
+  }
+  function notificationScope(user) {
+    return [...visibility(user).visible.keys()].filter(id => !model().goals.get(id)?.archived_at);
+  }
+  function notificationWhere() {
+    return `n.user_id=? AND n.inactive=0 AND e.goal_id=ANY(?::text[]) AND c.voided_at IS NULL
+      AND (n.source_event_seq IS NULL OR (s.seq IS NOT NULL AND sc.voided_at IS NULL))`;
+  }
+  const notificationJoins = `FROM notifications n JOIN events e ON e.seq=n.event_seq JOIN checkins c ON c.id=e.ref_id
+    LEFT JOIN events s ON s.seq=n.source_event_seq LEFT JOIN checkins sc ON sc.id=s.ref_id`;
+  async function notificationUnread(user) {
+    return (await db.one(`SELECT COUNT(*) AS n ${notificationJoins} WHERE ${notificationWhere()} AND n.read_at IS NULL`, user.id, notificationScope(user))).n;
+  }
+  async function notificationsFor(user, {before=null,limit=20,filter='all'}={}) {
+    requireCondition(before === null || /^\d+$/.test(String(before)) && Number.isSafeInteger(Number(before)) && Number(before)>0, '通知分页编号无效。');
+    requireCondition(['all','unread'].includes(filter), '通知筛选无效。');
+    const clauses=[notificationWhere()],params=[user.id,notificationScope(user)];
+    if(before !== null){clauses.push('n.id<?');params.push(Number(before));}
+    if(filter==='unread')clauses.push('n.read_at IS NULL');
+    const want=Math.min(50,Math.max(1,Math.floor(Number(limit))||20));
+    const rows=await db.many(`SELECT n.* ${notificationJoins} WHERE ${clauses.join(' AND ')} ORDER BY n.id DESC LIMIT ?`,...params,want+1);
+    const page=rows.slice(0,want);
+    const seqs=[...new Set(page.flatMap(row=>[row.event_seq,row.source_event_seq].filter(Boolean)))];
+    const events=seqs.length?await publicEvents(user,await db.many('SELECT * FROM events WHERE seq=ANY(?::bigint[])',seqs)):[];
+    const bySeq=new Map(events.map(event=>[event.seq,event]));
+    return {
+      items:page.map(row=>({id:row.id,kind:row.kind,at:row.created_at,readAt:row.read_at,actorId:row.actor_id,
+        goalId:bySeq.get(row.event_seq).goalId,event:bySeq.get(row.event_seq),
+        ...(row.source_event_seq?{sourceEvent:bySeq.get(row.source_event_seq)}:{}),...(row.reaction?{reaction:publicReaction(row.reaction)}:{})})),
+      next:rows.length>want?page.at(-1).id:null,
+      unreadCount:await notificationUnread(user)
+    };
+  }
+  async function readNotification(user, id, body) {
+    requireCondition(Number.isSafeInteger(Number(id)) && Number(id)>0, '通知编号无效。');
+    requireCondition(body.read === true, '请指定将通知标为已读。');
+    const row=await db.one(`SELECT n.id,n.read_at ${notificationJoins} WHERE ${notificationWhere()} AND n.id=?`,user.id,notificationScope(user),Number(id));
+    requireCondition(row,'通知不存在。',404);
+    if(!row.read_at){
+      await db.run('UPDATE notifications SET read_at=? WHERE id=?',now(),row.id);
+      await emit(user.id,'notification.read',null,String(row.id),{});
+    }
+    return {id:row.id,readAt:row.read_at || now(),unreadCount:await notificationUnread(user)};
+  }
+  async function setReaction(user, seq, body) {
+    requireCondition(body.reaction === null || ['get','like','cheer'].includes(body.reaction), '反馈表情无效。');
+    const event=await effectiveComment(user,seq);
+    const existing=await db.one('SELECT reaction FROM event_reactions WHERE event_seq=? AND user_id=?',event.seq,user.id);
+    if(publicReaction(existing?.reaction || null)!==body.reaction){
+      if(body.reaction===null)await db.run('DELETE FROM event_reactions WHERE event_seq=? AND user_id=?',event.seq,user.id);
+      else await db.run('INSERT INTO event_reactions(event_seq,user_id,reaction,created_at,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(event_seq,user_id) DO UPDATE SET reaction=excluded.reaction,updated_at=excluded.updated_at',event.seq,user.id,body.reaction,now(),now());
+      await db.run("UPDATE notifications SET inactive=1 WHERE kind='reaction' AND event_seq=? AND actor_id=? AND inactive=0",event.seq,user.id);
+      if(body.reaction !== null)await addNotification(event.actor_id,user.id,'reaction',event.seq,null,body.reaction);
+      await emit(user.id,'comment.reaction',event.goal_id,String(event.seq),{eventSeq:event.seq,reaction:body.reaction});
+    }
+    const [result]=await publicEvents(user,[event]);
+    return {seq:event.seq,reactions:result.reactions};
   }
 
   // ---------- 引导、来访 ----------
@@ -520,6 +625,7 @@ function createGoalDomain(ctx) {
       lastSeenSeq: state.last_seen_seq,
       onboarded: Boolean(state.onboarded),
       lastSeenAt: state.last_seen_seq ? (await db.one('SELECT created_at FROM events WHERE seq<=? ORDER BY seq DESC LIMIT 1', state.last_seen_seq))?.created_at || null : null,
+      notificationsUnread: await notificationUnread(user),
       cheersReceived: await db.many(`SELECT c.user_id AS "userId", c.event_seq AS seq, c.created_at AS at, e.type, e.goal_id AS "goalId" FROM cheers c JOIN events e ON e.seq=c.event_seq
         WHERE e.actor_id=? AND c.user_id<>? ORDER BY c.created_at DESC LIMIT 12`, user.id, user.id),
       people: peopleList(),
@@ -541,12 +647,14 @@ function createGoalDomain(ctx) {
       goals: [],
       removed: [],
       events: [],
-      reload: false
+      reload: false,
+      notificationsUnread: await notificationUnread(user)
     };
     const orgChange = (await db.one("SELECT COUNT(*) AS n FROM events WHERE seq>? AND type IN ('org.changed','settings.changed')", since)).n > 0;
     if (orgChange || seq - since > 500) return {
       seq,
-      reload: true
+      reload: true,
+      notificationsUnread: await notificationUnread(user)
     };
     const m = model();
     const {
@@ -562,12 +670,20 @@ function createGoalDomain(ctx) {
       after: since,
       limit: 50
     })).items;
+    const updated = await db.many("SELECT DISTINCT ref_id,type FROM events WHERE seq>? AND type=ANY(?::text[])",since,['comment.reaction','checkin.voided','checkin.restored']);
+    const eventSeqs=updated.filter(row=>row.type==='comment.reaction').map(row=>Number(row.ref_id));
+    const checkinIds=updated.filter(row=>row.type!=='comment.reaction').map(row=>row.ref_id);
+    if(eventSeqs.length || checkinIds.length){
+      const rows=await db.many("SELECT * FROM events WHERE type='checkin.created' AND (seq=ANY(?::bigint[]) OR ref_id=ANY(?::text[])) AND goal_id=ANY(?::text[])",eventSeqs,checkinIds,[...visible.keys()]);
+      for(const event of await publicEvents(user,rows))if(!events.some(item=>item.seq===event.seq))events.push(event);
+    }
     return {
       seq,
       goals,
       removed,
       events,
-      reload: false
+      reload: false,
+      notificationsUnread: await notificationUnread(user)
     };
   }
 
@@ -919,7 +1035,12 @@ function createGoalDomain(ctx) {
       };
     }
     const hasValue = body.value !== undefined && body.value !== null && body.value !== '';
-    const note = cleanText(body.note, 300);
+    const rawNote = typeof body.note === 'string' ? body.note : '';
+    // 提及位置以输入框 UTF-16 下标为准，保留开头空格以免改变位置。
+    const note = body.mentions?.length ? rawNote.slice(0,300) : cleanText(body.note, 300);
+    const mentions = validatedMentions(user, goal, body, note);
+    const reply = body.replyTo === undefined || body.replyTo === null ? null : await effectiveComment(user,body.replyTo,goal.id);
+    if(reply)requireCondition(!hasValue && !body.signal,'回复评论时请只填写文字。');
     const signal = body.signal ? String(body.signal) : null;
     requireCondition(!signal || SIGNALS.has(signal), '“感觉怎么样”的选项无效。');
     requireCondition(hasValue || note || signal, '写一句话，或者填一个数字再提交。');
@@ -953,8 +1074,12 @@ function createGoalDomain(ctx) {
       target: goal.target,
       completion,
       comment: !hasValue && !signal,
-      simulated: Boolean(body.simulated)
+      simulated: Boolean(body.simulated),
+      mentions,
+      replyTo: reply?.seq || null
     });
+    for(const userId of new Set(mentions.map(item=>item.userId)))await addNotification(userId,user.id,'mention',seq,reply?.seq || null);
+    if(reply && !mentions.some(item=>item.userId===reply.actor_id))await addNotification(reply.actor_id,user.id,'reply',seq,reply.seq);
     const affected = [goal.id, ...ancestors(m, goal).map(a => a.id)];
     await touch(affected, seq);
     // 刚好越过 100% 时发一条“达成”喜报
@@ -1210,6 +1335,10 @@ function createGoalDomain(ctx) {
     bootstrap,
     delta,
     eventsFor,
+    mentionCandidates,
+    notificationsFor,
+    readNotification,
+    setReaction,
     createGoal,
     splitGoal,
     updateGoal,

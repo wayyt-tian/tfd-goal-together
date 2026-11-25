@@ -6,7 +6,7 @@ const listeners = new Set();
 export const store = {
   ready: false, me: null, access: null, settings: null, today: '', month: '', seq: 0, lastSeenSeq: 0, lastSeenAt: null, onboarded: true,
   mode: 'formal', availableModes: [], demo: false, demoLive: false, people: new Map(), departments: [], goals: new Map(), kids: new Map(),
-  online: 0, live: 'connecting', version: 0, recent: new Map(), feed: [], cheers: new Map(), cheersReceived: [], migration: null, directoryInitialization: null
+  online: 0, live: 'connecting', version: 0, recent: new Map(), feed: [], cheers: new Map(), cheersReceived: [], notificationsUnread: 0, migration: null, directoryInitialization: null
 };
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -27,7 +27,7 @@ export function load(data) {
   Object.assign(store, {
     ready: true, me: data.me, access: data.access, settings: data.settings, today: data.today, seq: data.seq,
     lastSeenSeq: data.lastSeenSeq, lastSeenAt: data.lastSeenAt, onboarded: data.onboarded, mode: data.mode, availableModes: data.availableModes || [], demo: data.demo, demoLive: data.demoLive,
-    cheersReceived: data.cheersReceived || [], migration: data.migration || null, directoryInitialization: data.directoryInitialization || null
+    cheersReceived: data.cheersReceived || [], notificationsUnread: data.notificationsUnread || 0, migration: data.migration || null, directoryInitialization: data.directoryInitialization || null
   });
   store.people = new Map(data.people.map(person => [person.id, person]));
   store.departments = data.departments;
@@ -46,7 +46,12 @@ export async function reload() {
 export function applyDelta(delta) {
   if (!delta) return;
   if (delta.reload) return reload();
-  if (delta.seq <= store.seq && !delta.goals?.length) return;
+  const unreadChanged = delta.notificationsUnread !== undefined && delta.notificationsUnread !== store.notificationsUnread;
+  if (delta.notificationsUnread !== undefined) store.notificationsUnread = delta.notificationsUnread;
+  if (delta.seq <= store.seq && !delta.goals?.length && !delta.events?.length) {
+    if (unreadChanged) changed('notifications');
+    return;
+  }
   const at = Date.now();
   const affectedParents = new Set();
   store.goals = new Map(store.goals);
@@ -62,11 +67,16 @@ export function applyDelta(delta) {
     if (previous?.parentId) affectedParents.add(previous.parentId);
     store.goals.delete(id);
   }
+  const previousSeq = store.seq;
   store.seq = Math.max(store.seq, delta.seq);
+  store.updatedEvents = delta.events || [];
   if (delta.events?.length) {
     const known = new Set(store.feed.map(event => event.seq));
-    const fresh = delta.events.filter(event => !known.has(event.seq)).map(event => ({ ...event, fresh: at }));
-    store.feed = [...fresh, ...store.feed].sort((a, b) => b.seq - a.seq).slice(0, 300);
+    const fresh = delta.events.filter(event => event.seq > previousSeq && !known.has(event.seq)).map(event => ({ ...event, fresh: at }));
+    // 表情变化更新原评论的同一条动态，不能只合并新游标。
+    const merged = new Map(store.feed.map(event => [event.seq, event]));
+    for (const event of delta.events) merged.set(event.seq, { ...event, fresh: merged.get(event.seq)?.fresh || (event.seq > previousSeq && !known.has(event.seq) ? at : undefined) });
+    store.feed = [...merged.values()].sort((a, b) => b.seq - a.seq).slice(0, 300);
     store.lastEvents = fresh;
   } else store.lastEvents = [];
   const kids = new Map(store.kids);
@@ -115,6 +125,11 @@ export function setCheer(seq, patch) {
 }
 export function markOnboarded() { store.onboarded = true; changed('data'); }
 export function markSeen(seq) { store.lastSeenSeq = seq; }
+export function setNotificationsUnread(count) {
+  if (store.notificationsUnread === count) return;
+  store.notificationsUnread = count;
+  changed('notifications');
+}
 
 // ---------- 读取辅助 ----------
 export const goal = id => store.goals.get(id);

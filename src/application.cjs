@@ -544,9 +544,20 @@ async function api(request, response, pathname) {
       subtree: params.get('subtree') === '1',
       filter: ['all', 'mine', 'team', 'help', 'new'].includes(params.get('filter')) ? params.get('filter') : 'all',
       personId: params.get('person') ? Number(params.get('person')) : null,
-      month: params.get('month')
+      month: params.get('month'),
+      eventSeq: params.get('event')
     }));
   }
+  const mentionCandidatesMatch = pathname.match(/^\/api\/goals\/([A-Za-z0-9-]{1,80})\/mention-candidates$/);
+  if (mentionCandidatesMatch && method === 'GET') return send(response,200,{items:goals.mentionCandidates(user,mentionCandidatesMatch[1],query(request).get('q') || '')});
+  if (pathname === '/api/notifications' && method === 'GET') {
+    const params=query(request);
+    return send(response,200,await goals.notificationsFor(user,{before:params.get('before'),limit:params.get('limit') || 20,filter:params.get('filter') || 'all'}));
+  }
+  const notificationReadMatch=pathname.match(/^\/api\/notifications\/(\d+)\/read$/);
+  if(notificationReadMatch && method==='POST')return mutate(body=>goals.readNotification(user,notificationReadMatch[1],body));
+  const reactionMatch=pathname.match(/^\/api\/events\/(\d+)\/reaction$/);
+  if(reactionMatch && method==='POST')return mutate(body=>goals.setReaction(user,reactionMatch[1],body));
   if (pathname === '/api/archived' && method === 'GET') return send(response, 200, {
     items: await goals.archivedList(user)
   });
@@ -786,8 +797,11 @@ const handle = async (request, response) => {
           let target = pathname.match(/^\/api\/goals\/([^/]+)/)?.[1] || body.parentId;
           const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/void/);
           if (checkin) target = (await database.one('SELECT goal_id FROM checkins WHERE id=?', checkin[1]))?.goal_id;
-          const event = pathname.match(/^\/api\/events\/(\d+)\/cheer/);
-          if (event) target = (await database.one('SELECT goal_id FROM events WHERE seq=?', Number(event[1])))?.goal_id;
+          const event = pathname.match(/^\/api\/events\/(\d+)\/(?:cheer|reaction)/);
+          if (event) {
+            requireCondition(Number.isSafeInteger(Number(event[1])) && Number(event[1])>0,'动态编号无效。');
+            target = (await database.one('SELECT goal_id FROM events WHERE seq=?', Number(event[1])))?.goal_id;
+          }
           if (target) {
             const row = await database.one('WITH RECURSIVE path AS (SELECT id,parent_id FROM goals WHERE id=? UNION ALL SELECT g.id,g.parent_id FROM goals g JOIN path p ON g.id=p.parent_id) SELECT id FROM path WHERE parent_id IS NULL', target);
             lock = 'tree:' + (row?.id || target);

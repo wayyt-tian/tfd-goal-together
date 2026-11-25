@@ -1,4 +1,5 @@
 import { Ui, joinNodes, renderInto } from "./react-runtime.jsx";
+import { MentionInput, readMentionDraft } from "./mentions.jsx";
 // 所有“动手”的操作单。原则：先问最少的问题，其余收在“更多设置”里；能推断的都替用户填好。
 import { store, goal as getGoal, person, children, ancestors, mutate, isAdmin, teamSet, departmentName, setCheer, goalMatchesMonth, periodGoals } from "./store.js";
 import { monthBounds, shiftMonth } from './period.js';
@@ -325,11 +326,13 @@ export function openNewGoal({
 // ---------- 记一笔 ----------
 const SIGNALS = [['ok', 'sun', '顺利'], ['watch', 'hourglass', '有点担心'], ['help', 'life-buoy', '需要支持']];
 export function openCheckin(goalId, {
-  comment = false
+  comment = false,
+  replyTo = null
 } = {}) {
   const g = getGoal(goalId);
   if (!g) return;
   const canValue = g.perms.checkin && !comment;
+  const recordId = uid('c').join('');
   const isLeafAction = g.kind === 'action' && !children(g.id).length;
   const hasMeasureKids = children(g.id).some(c => c.kind === 'measure' && c.unit === g.unit);
   let signal = null;
@@ -339,7 +342,7 @@ export function openCheckin(goalId, {
     const done = g.target > 0 && total >= g.target && (g.stat.value || 0) < g.target;
     return <Ui as="div" className={`preview${done ? ' done' : ''}`}>{icon(done ? 'party-popper' : 'trending-up')}{"记完后："}{num(g.stat.value)}{" → "}<Ui as="b">{num(total)}</Ui>{" "}{esc(g.unit)}{g.target > 0 ? <>{" · 完成 "}<Ui as="b">{pct(total / g.target)}</Ui></> : ''}{done ? ' · 达成啦！' : ''}</Ui>;
   };
-  const body = canValue ? <>{"\n    "}<Ui as="div" className={"goal-mini"}>{statusChip(g.stat)}<Ui as="span">{g.kind === 'measure' ? <>{"现在 "}<Ui as="b">{num(g.stat.value)}</Ui>{" / "}{num(g.target)}{" "}{esc(g.unit)}</> : g.doneAt ? '已经标记完成' : children(g.id).length ? `${g.stat.leaf.done} / ${g.stat.leaf.total} 项完成` : '做完就行'}</Ui></Ui>{"\n    "}{g.kind === 'measure' ? <><Ui as="label" className={"field big"}><Ui as="span">{"这次新增多少？"}</Ui><Ui as="div" className={"num-input"}><Ui as="input" name={"value"} type={"number"} inputMode={"decimal"} step={"any"} placeholder={"0"} autoFocus={true} /><Ui as="em">{esc(g.unit)}</Ui></Ui>{"\n      "}<Ui as="small" className={"muted"}>{"填这次新增的量，系统帮你累加"}{hasMeasureKids ? '；下面成员的进展会自动汇总，不用重复填' : ''}{"。冲减或退款可以填负数。"}</Ui></Ui><Ui as="div" data-preview={""} /></> : ''}{"\n    "}{isLeafAction && !g.doneAt ? <Ui as="label" className={"toggle-card"}><Ui as="input" type={"checkbox"} name={"done"} /><Ui as="span">{icon('circle-check')}<Ui as="b">{"已经做完了"}</Ui><Ui as="small">{"勾选后标记完成，会出现在动态里"}</Ui></Ui></Ui> : ''}{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"一句话说说（可选）"}</Ui><Ui as="textarea" name={"note"} rows={"2"} maxLength={"300"} placeholder={g.kind === 'measure' ? '例如：双 11 返场直播转化不错' : '例如：联调完成，下周灰度'} /></Ui>{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"感觉怎么样？（可不选）"}</Ui><Ui as="div" className={"chips signal"}>{joinNodes(SIGNALS.map(([key, ic, label]) => <Ui as="button" type={"button"} className={`chip-btn sig-${key}`} data-signal={key} aria-pressed={"false"}>{icon(ic)}{label}</Ui>), '')}</Ui>{"\n      "}<Ui as="small" className={"muted"}>{"选“需要支持”，你的上级和协作者会在动态里第一时间看到。"}</Ui></Ui>{"\n    "}<Ui as="details" className={"more"}><Ui as="summary">{icon('calendar')}{"日期：今天（补记以前的可以改）"}</Ui><Ui as="label" className={"field slim"}><Ui as="span">{"这笔进展发生在"}</Ui><Ui as="input" type={"date"} name={"date"} value={store.today} min={g.startDate} max={store.today < g.endDate ? store.today : g.endDate} /></Ui></Ui></> : <><Ui as="p" className={"muted"}>{g.perms.checkin ? '' : '进展数字由负责人和协作者更新。'}{"给大家留一句话吧——鼓励、建议或者能提供的支持。"}</Ui>{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"留言"}</Ui><Ui as="textarea" name={"note"} rows={"3"} maxLength={"300"} placeholder={"例如：需要我帮忙对接客户的话随时说"} autoFocus={true} /></Ui></>;
+  const body = canValue ? <>{"\n    "}<Ui as="div" className={"goal-mini"}>{statusChip(g.stat)}<Ui as="span">{g.kind === 'measure' ? <>{"现在 "}<Ui as="b">{num(g.stat.value)}</Ui>{" / "}{num(g.target)}{" "}{esc(g.unit)}</> : g.doneAt ? '已经标记完成' : children(g.id).length ? `${g.stat.leaf.done} / ${g.stat.leaf.total} 项完成` : '做完就行'}</Ui></Ui>{"\n    "}{g.kind === 'measure' ? <><Ui as="label" className={"field big"}><Ui as="span">{"这次新增多少？"}</Ui><Ui as="div" className={"num-input"}><Ui as="input" name={"value"} type={"number"} inputMode={"decimal"} step={"any"} placeholder={"0"} autoFocus={true} /><Ui as="em">{esc(g.unit)}</Ui></Ui>{"\n      "}<Ui as="small" className={"muted"}>{"填这次新增的量，系统帮你累加"}{hasMeasureKids ? '；下面成员的进展会自动汇总，不用重复填' : ''}{"。冲减或退款可以填负数。"}</Ui></Ui><Ui as="div" data-preview={""} /></> : ''}{"\n    "}{isLeafAction && !g.doneAt ? <Ui as="label" className={"toggle-card"}><Ui as="input" type={"checkbox"} name={"done"} /><Ui as="span">{icon('circle-check')}<Ui as="b">{"已经做完了"}</Ui><Ui as="small">{"勾选后标记完成，会出现在动态里"}</Ui></Ui></Ui> : ''}{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"一句话说说（可选）"}</Ui><MentionInput goalId={g.id} rows={2} placeholder={g.kind === 'measure' ? '例如：双 11 返场直播转化不错，输入 @ 提醒同事' : '例如：联调完成，输入 @ 提醒同事'} /></Ui>{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"感觉怎么样？（可不选）"}</Ui><Ui as="div" className={"chips signal"}>{joinNodes(SIGNALS.map(([key, ic, label]) => <Ui as="button" type={"button"} className={`chip-btn sig-${key}`} data-signal={key} aria-pressed={"false"}>{icon(ic)}{label}</Ui>), '')}</Ui>{"\n      "}<Ui as="small" className={"muted"}>{"选“需要支持”，你的上级和协作者会在动态里第一时间看到。"}</Ui></Ui>{"\n    "}<Ui as="details" className={"more"}><Ui as="summary">{icon('calendar')}{"日期：今天（补记以前的可以改）"}</Ui><Ui as="label" className={"field slim"}><Ui as="span">{"这笔进展发生在"}</Ui><Ui as="input" type={"date"} name={"date"} value={store.today} min={g.startDate} max={store.today < g.endDate ? store.today : g.endDate} /></Ui></Ui></> : <><Ui as="p" className={"muted"}>{g.perms.checkin ? '' : '进展数字由负责人和协作者更新。'}{"给大家留一句话吧——鼓励、建议或者能提供的支持。"}</Ui>{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"留言"}</Ui><MentionInput goalId={g.id} rows={3} placeholder={"写一句话，输入 @ 提醒同事"} autoFocus /></Ui></>;
   sheet({
     title: canValue ? '记一笔' : '说一句',
     subtitle: esc(g.title),
@@ -363,7 +366,7 @@ export function openCheckin(goalId, {
         event.preventDefault();
         const form = event.currentTarget,
           button = $('[data-submit]', dialog);
-        const note = $('[name=note]', dialog).value.trim();
+        const { note, mentions } = readMentionDraft(form);
         const done = $('[name=done]', dialog)?.checked;
         const raw = value?.value ?? '';
         if (!note && raw === '' && !signal && !done) return fieldError(form, canValue ? '填一个数字、写一句话，或者选一个感觉都可以。' : '写一句话再发送吧。');
@@ -372,12 +375,14 @@ export function openCheckin(goalId, {
         try {
           if (done) await mutate('POST', `/api/goals/${g.id}/done`, {
             done: true,
-            note
+            note: mentions.length ? '' : note
           });
-          if (raw !== '' || signal || note && !done) await mutate('POST', `/api/goals/${g.id}/checkins`, {
-            id: uid('c'),
+          if (raw !== '' || signal || note && (!done || mentions.length)) await mutate('POST', `/api/goals/${g.id}/checkins`, {
+            id: recordId,
             value: raw === '' ? null : Number(raw),
             note,
+            mentions,
+            replyTo,
             signal,
             date: $('[name=date]', dialog)?.value || store.today
           });

@@ -4,7 +4,8 @@ import { get } from "../api.js";
 import { store, goal as getGoal, children, ancestors, person, mutate, isAdmin, periodChildren, goalMatchesMonth, eventMatchesMonth } from "../store.js";
 import { esc, icon, num, pct, points, bar, ring, statusChip, flags, avatar, avatarStack, period, shortDate, kindLabel, emptyState, toast, busy, relTime, daysSince } from "../ui.jsx";
 import { childRow, outline, byAttention, needsCare, goalCard, lastText, flashAttr } from "./cards.jsx";
-import { grouped } from "./feed.jsx";
+import { grouped, eventItem } from "./feed.jsx";
+import { MentionInput, readMentionDraft } from "../mentions.jsx";
 import { uid } from "../forms.jsx";
 const PAGE = 12;
 let s = fresh(null);
@@ -22,7 +23,10 @@ function fresh(id) {
     mode: 'next',
     limit: PAGE,
     loadedSeq: 0,
-    timer: null
+    timer: null,
+    focusedEvent: null,
+    focusedSeq: null,
+    focusedError: null
   };
 }
 async function loadDetail() {
@@ -60,10 +64,24 @@ async function loadEvents() {
       fresh: s.eventsLoaded ? freshAt : 0
     });
     s.events = [...merged.values()].filter(event => eventMatchesMonth(event)).sort((a, b) => b.seq - a.seq);
+    if (s.focusedSeq) await loadFocusedEvent(state);
+    if (s !== state || store.month !== month) return;
     if (!s.eventsLoaded) s.next = next;
     s.eventsLoaded = true;
   } catch {
     if (s === state && store.month === month) s.eventsLoaded = true;
+  }
+}
+async function loadFocusedEvent(state = s) {
+  if (!state.focusedSeq) return;
+  try {
+    const { items } = await get(`/api/events?event=${state.focusedSeq}`);
+    if (s !== state) return;
+    const item = items.find(event => event.seq === state.focusedSeq && event.goalId === state.id);
+    state.focusedEvent = item || null;
+    state.focusedError = item ? null : '这条评论已无法查看，可能已撤回、归档或超出你的可见范围。';
+  } catch (failure) {
+    if (s === state) { state.focusedEvent = null; state.focusedError = failure.message; }
   }
 }
 function refreshSoon(ctx) {
@@ -151,14 +169,14 @@ function feedList(g, {
   title = ''
 } = {}) {
   if (!s.eventsLoaded) return <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载动态…"}</Ui>;
-  const scoped = s.events.filter(event => eventMatchesMonth(event));
+  const scoped = s.events.filter(event => eventMatchesMonth(event) && event.seq !== s.focusedSeq);
   const list = limit ? scoped.slice(0, limit) : scoped;
   return <>{title ? <Ui as="h3" className={"sub-title"}>{title}</Ui> : ''}{list.length ? grouped(list, {
       showPath: false
     }) : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{"还没有动态。第一条进展记下来，大家就能看到。"}</Ui></Ui>}{"\n    "}{!limit && s.next ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"more-events"} disabled={!!s.loadingMore}>{icon('chevron-down')}{"看更早的动态"}</Ui> : ''}</>;
 }
 function feedTab(g) {
-  return <><Ui as="form" className={"comment-box"} data-act-form={"comment"}>{"\n      "}{avatar(store.me.id, 'sm')}<Ui as="textarea" data-keep={`cm-${esc(g.id)}`} name={"comment"} rows={"1"} maxLength={"300"} placeholder={g.perms.checkin ? '说说最新情况，或者给协作者一句鼓励…' : '给大家一句鼓励、建议或支持…'} />{"\n      "}<Ui as="button" type={"button"} className={"btn primary sm"} data-act={"send-comment"} data-id={esc(g.id)}>{icon('send')}{"发送"}</Ui></Ui>{"\n    "}{feedList(g)}</>;
+  return <><Ui as="form" className={"comment-box"} data-act-form={"comment"}>{"\n      "}{avatar(store.me.id, 'sm')}<MentionInput key={g.id} goalId={g.id} name="comment" rows={1} placeholder="说说最新情况，输入 @ 提醒同事…" />{"\n      "}<Ui as="button" type={"button"} className={"btn primary sm"} data-act={"send-comment"} data-id={esc(g.id)}>{icon('send')}{"发送"}</Ui></Ui>{"\n    "}{s.focusedSeq ? <section className="focused-comment" aria-label="通知中的评论"><h3 className="sub-title">通知中的评论</h3>{s.focusedEvent ? <ul className="timeline">{eventItem(s.focusedEvent, { showPath: false, targeted: true })}</ul> : s.focusedError ? <p className="muted">{s.focusedError}</p> : <p className="muted" role="status">正在查找评论…</p>}</section> : null}{feedList(g)}</>;
 }
 export default {
   title: params => getGoal(params.id)?.title || '目标',
@@ -167,6 +185,7 @@ export default {
       clearTimeout(s.timer);
       s = fresh(params.id);
     }
+    s.focusedSeq = /^\d+$/.test(params.query?.event || '') ? Number(params.query.event) : null;
     s.loadedSeq = store.seq;
     Promise.all([loadDetail(), loadEvents()]).then(() => ctx.refresh());
   },
@@ -179,7 +198,11 @@ export default {
     if (kind === 'delta' && store.seq > s.loadedSeq) {
       const at = store.recent.get(params.id);
       const inTree = id => id === params.id || ancestors(getGoal(id)).some(a => a.id === params.id);
-      if (at && Date.now() - at < 2000 || (store.lastEvents || []).some(e => inTree(e.goalId))) {
+      const updates = store.updatedEvents || store.lastEvents || [];
+      const bySeq = new Map(updates.map(event => [event.seq, event]));
+      s.events = s.events.map(event => bySeq.get(event.seq) || event);
+      if (s.focusedEvent && bySeq.has(s.focusedEvent.seq)) s.focusedEvent = bySeq.get(s.focusedEvent.seq);
+      if (at && Date.now() - at < 2000 || updates.some(e => inTree(e.goalId))) {
         s.loadedSeq = store.seq;
         refreshSoon(ctx);
       }
@@ -235,8 +258,9 @@ export default {
       }
     },
     'send-comment': async (el, e, ctx) => {
-      const box = el.closest('form').querySelector('textarea');
-      const note = box.value.trim();
+      const form = el.closest('form');
+      const box = form.querySelector('textarea');
+      const { note, mentions } = readMentionDraft(form, 'comment');
       if (!note) {
         box.focus();
         return;
@@ -244,10 +268,12 @@ export default {
       busy(el);
       try {
         await mutate('POST', `/api/goals/${encodeURIComponent(el.dataset.id)}/checkins`, {
-          id: uid('c'),
-          note
+          id: form.dataset.recordId ||= uid('c').join(''),
+          note,
+          mentions
         });
-        box.value = '';
+        form.reset();
+        delete form.dataset.recordId;
         toast('已发送');
         await loadEvents();
         ctx.refresh();

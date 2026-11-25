@@ -37,7 +37,9 @@ export default {
     clearTimeout(s.timer);
   },
   onStore(kind, params, ctx) {
-    if (kind === 'delta' && (store.lastEvents || []).length) {
+    if (kind === 'delta' && (store.updatedEvents || []).length) {
+      const updates = new Map(store.updatedEvents.map(event => [event.seq, event]));
+      s.events = s.events.map(event => updates.get(event.seq) || event);
       clearTimeout(s.timer);
       s.timer = setTimeout(() => loadEvents(ctx), 500);
     }
