@@ -12,4 +12,6 @@ COPY tests ./tests
 COPY scripts ./scripts
 COPY tools ./tools
 COPY vite.config.mjs ./
+ARG GODEBUG
+ARG GOMAXPROCS
 CMD ["npm", "test"]

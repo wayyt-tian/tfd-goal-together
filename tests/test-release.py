@@ -196,6 +196,68 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(metadata['image_archive_sha256'], hashlib.sha256(saved.read_bytes()).hexdigest())
             self.assertEqual(json.loads((saved.parent / 'source.json').read_text()), metadata)
 
+    def test_local_go_options_reach_build_and_verification_only_when_configured(self):
+        for configured in [False, True]:
+            with self.subTest(configured=configured), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)
+                subprocess.run(['git', 'init', '-q', str(project)], check=True)
+                (project / 'fixture.txt').write_text('committed')
+                subprocess.run(['git', '-C', str(project), 'add', '.'], check=True)
+                subprocess.run(['git', '-C', str(project), '-c', 'user.name=测试', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture'], check=True)
+                commit = release.git(project, 'rev-parse', 'HEAD').decode().strip()
+                environment = {'GOAL_RELEASE_GODEBUG': 'asyncpreemptoff=1', 'GOAL_RELEASE_GOMAXPROCS': '1'} if configured else {}
+                expected = ['--build-arg', 'GODEBUG=asyncpreemptoff=1', '--build-arg', 'GOMAXPROCS=1'] if configured else []
+                config = dict(CONFIG)
+                config.pop('alpine_mirror', None)
+                def fake_run(args, **kwargs):
+                    if args[1:3] == ['image', 'save']:
+                        Path(args[args.index('-o') + 1]).write_bytes(b'fixture image')
+                    if args[1:3] == ['image', 'inspect']:
+                        return json.dumps({'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64'})
+                    return ''
+                with tempfile.TemporaryDirectory() as transfer, patch.dict(release.os.environ, environment, clear=True), patch.object(server, 'verify_source') as verify, patch.object(server, 'run', side_effect=fake_run) as commands:
+                    release.build_local(project, commit, config, {'release': 'fixture'}, transfer)
+                self.assertEqual(verify.call_args.args[3], expected)
+                build = next(call.args[0] for call in commands.call_args_list if call.args[0][1] == 'build')
+                self.assertEqual(build[2:2 + len(expected)], expected)
+                if not configured:
+                    self.assertNotIn('--build-arg', build)
+
+    def test_local_go_options_only_enter_the_isolated_test_container(self):
+        for configured in [False, True]:
+            with self.subTest(configured=configured), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                environment = {'GOAL_RELEASE_GODEBUG': 'asyncpreemptoff=1', 'GOAL_RELEASE_GOMAXPROCS': '1'} if configured else {}
+                with patch.dict(server.os.environ, environment, clear=True), patch.object(server, 'run', return_value='') as commands, patch.object(server.subprocess, 'run', return_value=Mock(returncode=0)):
+                    server.verify_source(root, 'fixture', root / 'verification.log')
+                app = next(call for call in commands.call_args_list if call.args[0][1:4] == ['run', '--rm', '--name'])
+                postgres = next(call for call in commands.call_args_list if call.args[0][1:3] == ['run', '-d'])
+                for name, value in [('GODEBUG', 'asyncpreemptoff=1'), ('GOMAXPROCS', '1')]:
+                    self.assertEqual(name in app.args[0], configured)
+                    if configured:
+                        self.assertEqual(app.kwargs['env'][name], value)
+                    else:
+                        self.assertNotIn(name, app.kwargs['env'])
+                    self.assertNotIn(name, postgres.args[0])
+
+    def test_go_options_do_not_persist_in_application_runtime(self):
+        build, runtime = (ROOT / 'Dockerfile').read_text().split('\nFROM ', 1)
+        for name in ['GODEBUG', 'GOMAXPROCS']:
+            self.assertIn('ARG ' + name, build)
+            self.assertLess(build.index('RUN npm ci'), build.index('ARG ' + name))
+            self.assertLess(build.index('ARG ' + name), build.index('RUN npm run build'))
+            self.assertNotIn(name, runtime)
+            verify = (server.ASSETS / 'verify.Dockerfile').read_text()
+            self.assertIn('ARG ' + name, verify)
+            self.assertNotRegex(verify, r'(?m)^ENV .*' + name)
+
+    def test_invalid_local_go_options_are_rejected_before_container_operations(self):
+        for name, value in [('GODEBUG', 'asyncpreemptoff=1\ninvalid'), ('GOMAXPROCS', '0'), ('GOMAXPROCS', '-1')]:
+            with self.subTest(name=name, value=value), patch.dict(server.os.environ, {'GOAL_RELEASE_' + name: value}, clear=True), patch.object(server, 'run') as commands:
+                with self.assertRaisesRegex(RuntimeError, 'GOAL_RELEASE_' + name):
+                    server.local_go_environment()
+                commands.assert_not_called()
+
     def test_nginx_holding_page_and_scoped_renewal_hook(self):
         content = tls.render_site(CONFIG['domain'], CONFIG['app_port'], tls=True)
         self.assertIn('return 503', content)

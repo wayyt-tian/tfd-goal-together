@@ -119,7 +119,7 @@ def make_bundle(project, commit, config, metadata, destination, source=False, ar
 
 
 def build_local(project, commit, config, metadata, temporary):
-    from server import verify_source, run, inspect_images, LABEL, OWNER, REPOSITORY
+    from server import verify_source, run, inspect_images, local_go_environment, LABEL, OWNER, REPOSITORY
     temporary = Path(temporary)
     archive = temporary / 'source.tar.gz'
     make_bundle(project, commit, config, metadata, archive, source=True)
@@ -130,6 +130,8 @@ def build_local(project, commit, config, metadata, temporary):
     logs = project / '.data/releases' / metadata['release']
     logs.mkdir(parents=True, mode=0o700, exist_ok=False)
     build_args = ['--build-arg', 'ALPINE_MIRROR=' + config['alpine_mirror']] if config.get('alpine_mirror') else []
+    for name, value in local_go_environment().items():
+        build_args.extend(['--build-arg', name + '=' + value])
     print('开始本地隔离数据库测试。', flush=True)
     verify_source(source, metadata['release'], logs / 'verification.log', build_args)
     image = REPOSITORY + ':' + metadata['release']

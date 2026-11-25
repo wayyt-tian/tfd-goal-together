@@ -4,6 +4,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY web ./web
 COPY vite.config.mjs ./
+ARG GODEBUG
+ARG GOMAXPROCS
 RUN npm run build
 
 FROM node:24-alpine

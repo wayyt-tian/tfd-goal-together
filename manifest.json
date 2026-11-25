@@ -29,8 +29,8 @@
     },
     {
       "path": ".agents/skills/goal-together-release/assets/verify.Dockerfile",
-      "bytes": 445,
-      "sha256": "8dd6d8e525f5ecded267b822be71ac43c61cea0f2e4c061cfb1fb7dba5f1154d"
+      "bytes": 472,
+      "sha256": "ccee2d13a45ed05fefb5c6a846fd4e1e1d0960209672684b0a569351ec6d954b"
     },
     {
       "path": ".agents/skills/goal-together-release/references/operations.md",
@@ -39,13 +39,13 @@
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/release.py",
-      "bytes": 11429,
-      "sha256": "0ce63a457eac583a6e5dcb3a5dcc84706be8e14f909b4ef2eb940e65eb2f076f"
+      "bytes": 11569,
+      "sha256": "ca9ba66e18cebb34fc74ea4497c3054c183fd6c812c07a78cb74a2df2a2d114b"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/server.py",
-      "bytes": 21346,
-      "sha256": "e46f47a049aa0ab597eb4767f48b0af9af7f303bf9f80ef045d8b330a7124631"
+      "bytes": 22081,
+      "sha256": "e08087b3bebaf04c0efe1c29916eebf424a99b65cdc39c331cbe54700fb4f304"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/tls.py",
@@ -79,8 +79,8 @@
     },
     {
       "path": "Dockerfile",
-      "bytes": 760,
-      "sha256": "428f49943da6e1abcb2bfa943a8b0b569fe498896678735101228c9fcba6a259"
+      "bytes": 787,
+      "sha256": "e27779a49ed17f756371c1a2a34a158efe05105b0ce957d998bebef1c7b27fe1"
     },
     {
       "path": "README.md",
@@ -249,8 +249,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 5118,
-      "sha256": "3fef2ea2f12afef12d398ceea75baabc7dad2a3004d95eebaca05b3a78c2d608"
+      "bytes": 5396,
+      "sha256": "66ea69c6d7b2a8f9a81335870766b2aa10d997c9d0ec435be79e3877e1933046"
     },
     {
       "path": "docs/examples/README.md",
@@ -849,8 +849,8 @@
     },
     {
       "path": "tests/test-release.py",
-      "bytes": 20772,
-      "sha256": "e6daeb76397b89f84167f3c359a455a68aeccfaaf1760e3102bf33a85a5042ce"
+      "bytes": 25452,
+      "sha256": "77ddbdc172c8730a73f23178235d6dc6a6b4c4bdce832194f43bb467320c9659"
     },
     {
       "path": "tests/test-scale.cjs",
