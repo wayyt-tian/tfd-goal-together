@@ -205,6 +205,8 @@ function paint(fresh) {
   if (!shellReady) return;
   paintChrome();
   const view = VIEWS[current.name];
+  // 首次直达按需加载页面时，动态和实时连接可能先返回；等路由加载完成再绘制内容。
+  if (!view) return;
   const main = $('#main');
   const html = view.render(current.params, ctx);
   if (fresh) {

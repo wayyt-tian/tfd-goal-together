@@ -17,6 +17,8 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
   const evidence = path.resolve(__dirname, '../../test-results/mentions');
   const errors = [];
   const failedRequests = [];
+  const coldLoadResults = [];
+  const negativeProbe = process.env.GUOQI_PROBE_MISSING_VIEW_GUARD === '1';
   let pageA, pageB, commentId, commentSeq, mentionNote;
   const notices = page => page.locator('.notifications');
   const noticeWith = (page, text) => page.locator('[data-notification-id]').filter({ hasText: text }).first();
@@ -309,9 +311,76 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         assert.deepEqual((await get('owner', `/api/events?event=${commentSeq}`)).items[0].reactions, [{ key: 'cheer', userIds: [ids.colleague] }], '原评论恢复为加油，便于后续验收');
         assert.deepEqual(errors, [], '跨页面远端反馈无脚本异常');
         assert.deepEqual(failedRequests, [], '跨页面远端反馈无非预期资源失败');
+      }],
+      [negativeProbe ? '负向探针：仅浏览器去除视图保护后，两次稳定复现冷加载渲染异常' : '冷加载与刷新目标深链时，动态先于懒加载模块返回也无渲染异常', async () => {
+        const context = await browser.newContext({
+          storageState: await pageA.context().storageState(),
+          viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Shanghai', reducedMotion: 'reduce'
+        });
+        const cold = await context.newPage();
+        const coldErrors = [];
+        cold.on('pageerror', error => coldErrors.push(error.message));
+        // 可选负向探针只改浏览器收到的构建产物，不改源码或服务器文件。
+        // 用于确认移除保护分支时本用例确实复现竞态；普通回归不启用。
+        const probeWithoutGuard = negativeProbe;
+        if (probeWithoutGuard) {
+          await context.route(/\/static\/index-[^/?]+\.js(?:\?.*)?$/, async route => {
+            const response = await route.fetch();
+            const body = await response.text();
+            const guard = /(const ([\w$]+)=[\w$]+\[[\w$]+\.name\];)if\(!\2\)return;(?=const [\w$]+=[\w$]+\("#main"\))/;
+            assert.match(body, guard, '负向探针找到目标视图初始化保护分支');
+            await route.fulfill({ response, body: body.replace(guard, '$1') });
+          });
+        }
+        let moduleStarted, releaseModule, moduleRequests = 0;
+        await context.route(/\/static\/goal-[^/?]+\.js(?:\?.*)?$/, async route => {
+          moduleRequests++;
+          moduleStarted();
+          await new Promise(resolve => { releaseModule = resolve; });
+          await route.continue();
+        });
+        try {
+          for (const round of [0, 1]) {
+            coldErrors.length = 0;
+            const started = new Promise(resolve => { moduleStarted = resolve; });
+            const eventsReady = cold.waitForResponse(response => {
+              const url = new URL(response.url());
+              return url.origin === server.origin && url.pathname === '/api/events' && url.searchParams.get('limit') === '60' && !url.searchParams.has('goal');
+            });
+            // 不先等待导航结束；目标模块被门闩挂起时，feedSeed 必须仍能完成。
+            const navigation = round === 0
+              ? cold.goto(`${server.origin}/#/g/${ids.current}/feed?month=2026-11`, { waitUntil: 'domcontentloaded' })
+              : cold.reload({ waitUntil: 'domcontentloaded' });
+            navigation.catch(() => {});
+            try {
+              const response = await eventsReady;
+              assert.equal(response.status(), 200, '首屏动态接口正常返回');
+              await response.finished();
+              await started;
+              assert.equal(moduleRequests, round + 1, '每次冷加载或刷新均重新拦截懒加载模块，禁用缓存命中');
+              await expect(cold.locator('#main')).toHaveCount(1);
+              await cold.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+              await expect(cold.locator('.goal-page')).toHaveCount(0);
+              if (probeWithoutGuard) {
+                assert.ok(coldErrors.some(message => /render/.test(message)), '移除保护后，在目标模块返回之前稳定复现 render 异常');
+              } else {
+                assert.deepEqual(coldErrors, [], '动态已完成而详情模块仍挂起时无脚本异常');
+              }
+              coldLoadResults.push({ scenario: round === 0 ? '首次深链' : '刷新深链', feedCompleted: true, goalModulePending: true, errors: [...coldErrors] });
+            } finally { releaseModule?.(); }
+            await navigation;
+            await expect(cold.locator('.goal-head h1')).toHaveText('虚构十一月样品寄送');
+            await expect(cold.locator('.comment-box textarea[aria-label="评论内容"]')).toBeVisible();
+            await expect(cold.locator('.timeline')).toContainText('虚构个人主页反馈验证留言');
+            if (!probeWithoutGuard) assert.deepEqual(coldErrors, [], '完成详情渲染后仍无脚本异常');
+          }
+        } finally {
+          releaseModule?.();
+          await context.close();
+        }
       }]
     ]);
-    fs.writeFileSync(path.join(evidence, 'result.json'), JSON.stringify({ passed, screenshots: [1366, 768, 390], errors, failedRequests, data: '仅专用测试库中的随机隔离空间及虚构数据' }, null, 2) + '\n');
+    fs.writeFileSync(path.join(evidence, negativeProbe ? 'cold-load-negative-probe.json' : 'result.json'), JSON.stringify({ passed, negativeProbe, coldLoadResults, screenshots: [1366, 768, 390], errors, failedRequests, data: '仅专用测试库中的随机隔离空间及虚构数据' }, null, 2) + '\n');
   } finally {
     if (browser) await browser.close();
     await server.stop();

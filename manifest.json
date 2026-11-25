@@ -209,8 +209,8 @@
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
-      "bytes": 4970,
-      "sha256": "2026c3cb871b8d463fd73029bc807ef9a58669111eec8a42c7f4601bd8752abf"
+      "bytes": 5239,
+      "sha256": "dab4182469903cf953e5920027e8d0fed3bfa561f6f6be9a827693bf4922c833"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -254,8 +254,8 @@
     },
     {
       "path": "docs/16_评论提及与反馈.md",
-      "bytes": 5084,
-      "sha256": "4534da1929e9f8d41af12ba2decefb13adf5491d2aed88e15819ba0935bb316d"
+      "bytes": 5207,
+      "sha256": "d839f8ecb76f4eab8d39a9fe6065b2ac2ddc62013eb4dca189fbe60a31b06c35"
     },
     {
       "path": "docs/examples/README.md",
@@ -524,13 +524,13 @@
     },
     {
       "path": "docs/validation/mentions-20261125/result.json",
-      "bytes": 1154,
-      "sha256": "8fc0276b147de15c82c0163ea158d2c134b9eb6bbfb5755e05873243a7b346b3"
+      "bytes": 1263,
+      "sha256": "28327152a1a131b55a2b75717e92aa3b9340419d6a46fce26c4cd5b08c8f55c1"
     },
     {
       "path": "docs/validation/mentions-20261125/验收结果.md",
-      "bytes": 3437,
-      "sha256": "9b5f0d17391abbe648a7c1d4fab9c88f093cecc9c0da93ec989baead04a19f98"
+      "bytes": 3482,
+      "sha256": "59abbb88cd9b105a5601eafa5790e0ca234038113cbf397fc7253c8d47a419f6"
     },
     {
       "path": "docs/validation/month-filter-20261125/browser.log",
@@ -839,8 +839,8 @@
     },
     {
       "path": "tests/browser/mentions.cjs",
-      "bytes": 23728,
-      "sha256": "66cdc641c3d6098990a731bd409dc161fc1f6e3a94121239d2d7df94d8ede92b"
+      "bytes": 28201,
+      "sha256": "fda827a79bffc7f932ca698aba96e1f3fe5bda4e4c13b738c508001cd413f12a"
     },
     {
       "path": "tests/browser/month-filter.cjs",
@@ -984,8 +984,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 19696,
-      "sha256": "1ab18c2a306aae33649169903cfcc435d6ce1186d86c9f6d2eec06d414a9442c"
+      "bytes": 19837,
+      "sha256": "bb9a2e46d92d8708665d75c58e9f7fbbab64694d8317b9021ed674e9e0581792"
     },
     {
       "path": "web/js/mentions.jsx",
