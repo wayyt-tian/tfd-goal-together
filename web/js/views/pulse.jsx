@@ -1,6 +1,6 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 动态：整个组织的“呼吸”。新进展会从顶部滑进来，点赞和回复都在原地完成。
-import { get } from "../api.js";
+import { get, getEventHead } from "../api.js";
 import { store, isLead, eventMatchesMonth } from "../store.js";
 import { icon } from "../ui.jsx";
 import { grouped } from "./feed.jsx";
@@ -23,7 +23,10 @@ async function load(ctx, { merge = false } = {}) {
   const month = s.month, filter = s.filter;
   s.loadingMore = false;
   try {
-    const { items, next } = await get(`/api/events?limit=30&filter=${filter}&month=${encodeURIComponent(month)}`);
+    const { items, next } = await getEventHead(`/api/events?limit=30&filter=${filter}&month=${encodeURIComponent(month)}`, {
+      anchor: merge && s.loaded ? s.items[0]?.seq || 0 : null,
+      current: () => s.active && token === s.token && month === store.month
+    });
     if (!s.active || token !== s.token || month !== store.month) return;
     if (merge) {
       const known = new Map(s.items.map(e => [e.seq, e]));

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { get } from './api.js';
 import { store, person, mutate } from './store.js';
-import { icon, toast } from './ui.jsx';
+import { icon, toast, confirmSheet } from './ui.jsx';
 import '../css/mentions.css';
 
 // 所有位置均为浏览器原生字符串的 UTF-16 下标；编辑到提及文字时取消该次提及。
@@ -27,10 +27,10 @@ export function readMentionDraft(form, name = 'note') {
   return { note, mentions: mentions.map(({ userId, start, end }) => ({ userId, start: start - offset, end: end - offset })).filter(item => item.start >= 0 && item.end <= note.length) };
 }
 
-export function MentionInput({ goalId, name = 'note', rows = 3, placeholder = '说说最新情况，输入 @ 提醒同事', autoFocus = false, label = '评论内容', disabled = false }) {
+export function MentionInput({ goalId, name = 'note', rows = 3, placeholder = '说说最新情况，输入 @ 提醒同事', autoFocus = false, label = '评论内容', disabled = false, initialNote = '', initialMentions = [] }) {
   const textarea = useRef(null), popup = useRef(null);
   const id = useId().replaceAll(':', '');
-  const [note, setNote] = useState(''), [mentions, setMentions] = useState([]);
+  const [note, setNote] = useState(initialNote), [mentions, setMentions] = useState(() => initialMentions.map(item => ({ ...item })));
   const [trigger, setTrigger] = useState(null), [items, setItems] = useState([]);
   const [selected, setSelected] = useState(0), [loading, setLoading] = useState(false), [error, setError] = useState('');
   const composing = useRef(false), selection = useRef(0);
@@ -232,5 +232,56 @@ export function EventFeedback({ event, canReply = true, onRespond }) {
   return <div className="event-feedback"><div className="event-feedback-tools"><ReactionSummary reactions={reactions} />{canRespond && <button ref={trigger} type="button" className="ev-btn reply-open" data-reply-open="" aria-expanded={mode !== null} onClick={() => mode ? close() : setMode('choose')}>{icon('message-circle')}{mine ? '修改回复' : '回复'}</button>}</div>
     {mode === 'choose' ? <ReactionPicker event={event} reactions={reactions} onCancel={close} onText={() => setMode('text')} onChange={result => { setReactions(result.reactions || []); close(); onRespond?.(result); }} /> : null}
     {mode === 'text' ? <ReplyComposer event={event} onCancel={close} onSent={result => { close(); onRespond?.(result); }} /> : null}
+  </div>;
+}
+
+function CommentEditForm({ event, onCancel, onSent }) {
+  const [pending, setPending] = useState(false), [error, setError] = useState('');
+  const recordId = useRef('c-' + (crypto.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)));
+  async function submit(form) {
+    if (pending) return;
+    const draft = readMentionDraft(form);
+    if (!draft.note) { setError('写好更正后的内容再发送吧。'); form.querySelector('textarea')?.focus(); return; }
+    setPending(true); setError('');
+    try {
+      await mutate('POST', `/api/checkins/${encodeURIComponent(event.refId)}/rewrite`, { id: recordId.current, ...draft });
+      toast('更正已发送，旧内容已撤回'); onSent();
+    } catch (failure) {
+      setError(failure.status === 404 ? '原评论或所回复的内容已无法查看，请确认后重试。你的修改草稿已保留。' : failure.message);
+    } finally { setPending(false); }
+  }
+  return <form className="comment-edit-form" data-comment-edit-form="" onSubmit={event => { event.preventDefault(); submit(event.currentTarget); }}>
+    <p>{event.data?.replyTo ? '修改这条回复' : '修改这条评论'}</p>
+    <small className="comment-edit-hint">发送更正后，旧内容会撤回，改后的内容作为新评论发送。</small>
+    <MentionInput goalId={event.goalId} initialNote={event.data?.note || ''} initialMentions={event.data?.mentions || []} label="修改评论内容" rows={3} autoFocus disabled={pending} />
+    {error ? <p className="reply-error" role="alert">{error}</p> : null}
+    <div className="reply-actions"><button type="button" className="btn ghost sm" data-comment-edit-cancel="" disabled={pending} onClick={onCancel}>取消</button><button type="submit" className="btn primary sm" data-comment-edit-send="" disabled={pending}>{icon('send')}{pending ? '发送中…' : '发送更正'}</button></div>
+  </form>;
+}
+
+export function CommentActions({ event }) {
+  const [editing, setEditing] = useState(false), [pending, setPending] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(Boolean(event.data?.voided));
+  const editButton = useRef(null);
+  useEffect(() => setWithdrawn(Boolean(event.data?.voided)), [event.data?.voided]);
+  if (event.type !== 'checkin.created' || !event.data?.comment || event.actorId !== store.me.id || !event.refId || !store.goals.has(event.goalId)) return null;
+  async function withdraw() {
+    if (pending) return;
+    const confirmed = await confirmSheet({ title: '撤回这条评论？', text: '撤回后正文与相关通知将不再展示，历史记录会保留。需要更正文字，也可以选择“修改重发”。', ok: '撤回' });
+    if (!confirmed) return;
+    setPending(true);
+    try {
+      await mutate('POST', `/api/checkins/${encodeURIComponent(event.refId)}/void`, {});
+      setWithdrawn(true); setEditing(false); toast('评论已撤回');
+    } catch (failure) { toast(failure.message, 'error'); }
+    finally { setPending(false); }
+  }
+  function close() { setEditing(false); requestAnimationFrame(() => editButton.current?.focus()); }
+  return <div className="comment-own-actions">
+    <div className="comment-own-buttons">
+      {!withdrawn ? <button type="button" className="ev-btn" data-comment-withdraw="" disabled={pending || editing} onClick={withdraw}>{icon('rotate-ccw')}{pending ? '撤回中…' : '撤回'}</button> : null}
+      <button ref={editButton} type="button" className="ev-btn" data-comment-rewrite="" disabled={pending || editing} onClick={() => setEditing(true)}>{icon('pencil')}{withdrawn ? '重新编辑' : '修改重发'}</button>
+    </div>
+    {editing ? <CommentEditForm event={event} onCancel={close} onSent={() => { setWithdrawn(true); close(); }} /> : null}
   </div>;
 }

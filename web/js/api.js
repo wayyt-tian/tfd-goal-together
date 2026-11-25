@@ -26,6 +26,21 @@ export async function request(method, url, body, { since } = {}) {
 export const get = url => request('GET', url);
 export const post = (url, body = {}, options) => request('POST', url, body, options);
 
+// 实时刷新要一直接回已加载的最新一条，避免一次多出一页时漏掉中间动态。
+// 原有历史分页游标由调用者保留；过期页面不再继续请求。
+export async function getEventHead(url, { anchor = null, current = () => true } = {}) {
+  const first = await get(url);
+  const items = [...first.items];
+  let next = first.next;
+  while (anchor !== null && next && next > anchor && current()) {
+    const page = await get(`${url}&before=${encodeURIComponent(next)}`);
+    items.push(...page.items);
+    if (page.next && page.next >= next) throw new Error('动态分页没有继续，请稍后重试。');
+    next = page.next;
+  }
+  return { items, next: first.next };
+}
+
 // 实时：服务端只推送“有新变化”的游标；断线时自动重连，并用 60 秒轮询兜底。
 export function connectLive({ onSeq, onCheer, onPresence, onState }) {
   let source = null, poll = null, closed = false;

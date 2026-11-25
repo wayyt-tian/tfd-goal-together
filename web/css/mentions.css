@@ -45,6 +45,15 @@
 .reply-composer textarea { border: 1px solid var(--line-2); border-radius: 8px; padding: 9px 10px; background: #fff; min-height: 70px; font-size: 14px; }
 .reply-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 9px; }
 .reply-error { margin-top: 8px; font-size: 12.5px; }
+.comment-own-actions { align-self: stretch; margin-top: 6px; }
+.comment-own-buttons { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.comment-own-buttons button:disabled { cursor: default; opacity: .6; }
+.comment-edit-form { margin-top: 8px; padding: 12px; background: var(--cream); border-radius: 12px; }
+.comment-edit-form > p { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.comment-edit-hint { display: block; color: var(--muted); margin-bottom: 10px; }
+.comment-edit-form textarea { padding: 9px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; font-size: 14px; }
+.ev.comment-withdrawn { opacity: 1; }
+.ev.comment-withdrawn .ev-text { color: var(--muted); }
 .ev-reply-source { margin-top: 4px; font-size: 12px; color: var(--muted); }
 .ev-reply-source a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; }
 .ev[data-targeted="true"] { background: #FFF2E6; scroll-margin-top: calc(var(--top) + 20px); }

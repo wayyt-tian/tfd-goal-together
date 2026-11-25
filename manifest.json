@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/02_业务规则与权限.md",
-      "bytes": 10562,
-      "sha256": "d6a5cd4fd64021c26a5e97693df5c271dd17514d052e28043bcc2f84edc99856"
+      "bytes": 11767,
+      "sha256": "efa0b73c4eb842062effd02ad5743c16b23dbb66b458bd61a53edb1693595cba"
     },
     {
       "path": "docs/03_架构与代码地图.md",
@@ -194,8 +194,8 @@
     },
     {
       "path": "docs/04_数据模型与接口.md",
-      "bytes": 12138,
-      "sha256": "cfc03c7906ec35f5d67f238f9e4a3358ed0c1e1546214c90b4f0b39d9a538595"
+      "bytes": 12848,
+      "sha256": "68cc14864688c908a91ff99c029003efaf439604e8ff3ccd2bdc7dc4ce0bd46e"
     },
     {
       "path": "docs/05_本地开发与数据续接.md",
@@ -209,8 +209,8 @@
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
-      "bytes": 5523,
-      "sha256": "d0c8822619663f14b180d591c3a2eb035e90516c0d7a51bd455b3d32b262b9b7"
+      "bytes": 6249,
+      "sha256": "46911138396fb2758c4aa7494fa49600a631bb9e149dcbdecf1833458ee892f4"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -254,8 +254,8 @@
     },
     {
       "path": "docs/16_评论提及与反馈.md",
-      "bytes": 5519,
-      "sha256": "75813b7dd0176734028423bc04a87885f2c2da15b3fafbcbec1e9f7bb7e401bb"
+      "bytes": 6318,
+      "sha256": "f1640623c81c6f18d5dd07a01f70ec92ca4ec783fc8dfd7a2bd355e3f3241c5b"
     },
     {
       "path": "docs/examples/README.md",
@@ -456,6 +456,26 @@
       "path": "docs/screenshots/README.md",
       "bytes": 2077,
       "sha256": "9cbd75bd9bfb3220446a058a3016ded961aacd34888061948ec1662ce429ded2"
+    },
+    {
+      "path": "docs/validation/comment-withdraw-20261126/result.json",
+      "bytes": 1012,
+      "sha256": "b03f03281e31d68668591d193b9ee898adf99116a63cb5c6337ce379b7cae4ca"
+    },
+    {
+      "path": "docs/validation/comment-withdraw-20261126/rewrite-draft-390.png",
+      "bytes": 100122,
+      "sha256": "5ae6c90957a24f27449ef80a0007d9e52a06ef1ffef12c4efca5ed229b5411c1"
+    },
+    {
+      "path": "docs/validation/comment-withdraw-20261126/withdrawn-comments-1366.png",
+      "bytes": 147901,
+      "sha256": "f1c94f1d15429ec8dfd16d45e0d2c7d6decd75d9e1238a1884ad27a3f6fa68c4"
+    },
+    {
+      "path": "docs/validation/comment-withdraw-20261126/验收结果.md",
+      "bytes": 2788,
+      "sha256": "0def752909cd27da14c1db69b7ba17d432e4a6e243ff2e505ff682a05bada6ae"
     },
     {
       "path": "docs/validation/formal-20261125/account-mobile.png",
@@ -734,8 +754,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1396,
-      "sha256": "c9246b72d3466bbb810ed95e666792f778480127d83c7e2d59d9ec4d75de3746"
+      "bytes": 1480,
+      "sha256": "1a4a05294b39e8113b0ef242c455e1d61bfbbe3e758dd3370df5a70f18fbf1bc"
     },
     {
       "path": "scripts/import-contacts.cjs",
@@ -769,8 +789,8 @@
     },
     {
       "path": "src/application.cjs",
-      "bytes": 42766,
-      "sha256": "69b487c8d228c21a2cbed06dd2251643975e997b4f9bd9c3c70e66f945e8a4c2"
+      "bytes": 42996,
+      "sha256": "bd81763f0ff6562c23d935c59167ca816c24aaeabfefb2011b51331a57c13661"
     },
     {
       "path": "src/db/backup.cjs",
@@ -819,8 +839,8 @@
     },
     {
       "path": "src/lib/goals.cjs",
-      "bytes": 68365,
-      "sha256": "4ed914f17bad0325b71aee9731d042ffd6ebf96ba8fbc689a61189774e548468"
+      "bytes": 71282,
+      "sha256": "7b52ad5dc8a1f3de9081de4324f028f52b12c682ce0635cc3061dab18ab83386"
     },
     {
       "path": "src/lib/management.cjs",
@@ -848,6 +868,11 @@
       "sha256": "200c747cc2c4546630be0824790107cf428108b78bcf40f4a4f2c520959ffe7f"
     },
     {
+      "path": "tests/browser/comment-withdraw.cjs",
+      "bytes": 19149,
+      "sha256": "39360c4bbbe3fce6cd0e64132a2d3c16688c65aaa00a6b33929cc7c19ad40c22"
+    },
+    {
       "path": "tests/browser/compare.cjs",
       "bytes": 2291,
       "sha256": "44a0e22cb2f9efcdb77905615b77e1406ed134d955c3ed7e999b0ad5a8400f6a"
@@ -868,6 +893,11 @@
       "sha256": "be1cfa8f6b2ed000e899a31bfd0b62214beac16f8a6fd5f13daab0b85ddab917"
     },
     {
+      "path": "tests/browser/realtime-pages.cjs",
+      "bytes": 4304,
+      "sha256": "9defaadc8cbf205c421239714c73b2b7bc137c1935e4eacf3f393419f5ee31bc"
+    },
+    {
       "path": "tests/browser/workflows.cjs",
       "bytes": 8853,
       "sha256": "b6880582a72ce9bdedcdd2e8a6e3cf4c3fefb30abf920c19ef6843543bc3c4e4"
@@ -884,8 +914,13 @@
     },
     {
       "path": "tests/test-all.cjs",
-      "bytes": 1487,
-      "sha256": "5b64723bfb22e7a76c8a68abe5e097a2a78444498136924a3085d185ac76d3ec"
+      "bytes": 1503,
+      "sha256": "a66a0bb6ecfe8617b84ca57dbf6df76e58b3ce5c68901085ba2ba7e1fac35fe2"
+    },
+    {
+      "path": "tests/test-comment-edit.cjs",
+      "bytes": 17776,
+      "sha256": "72e2d5f9e3114a7b30e30985c23ee1ebdfeb7e263f1b48ecaee877d1393dd63a"
     },
     {
       "path": "tests/test-database.cjs",
@@ -914,8 +949,8 @@
     },
     {
       "path": "tests/test-mentions.cjs",
-      "bytes": 21782,
-      "sha256": "f58c0667cd25d1bba353c88095cfaafec873c9a14e679f1678e28de8c9370e3b"
+      "bytes": 26991,
+      "sha256": "bc226b160dcb371ab0aa6271bfee032164aed185768ef10a29eeba5c0679b7b0"
     },
     {
       "path": "tests/test-month-filter.cjs",
@@ -974,8 +1009,8 @@
     },
     {
       "path": "web/css/mentions.css",
-      "bytes": 5527,
-      "sha256": "978046febdd91451294a85b0c59a7ab6b8437a29b1fd87b464e0454a0630958d"
+      "bytes": 6230,
+      "sha256": "6ccb013275c975afa082052b2d46ef31cbe77fe456d5b5cf5c73e7a60a23592e"
     },
     {
       "path": "web/css/notifications.css",
@@ -989,8 +1024,8 @@
     },
     {
       "path": "web/js/api.js",
-      "bytes": 2500,
-      "sha256": "1d2a7fd48f8e14c8afa74328f871fd1d33cb9d441cef95b31ed7a4e2c7e831fd"
+      "bytes": 3210,
+      "sha256": "4e4cd7c4e0224d84fbce1e689eb3b58afd5335bae3869b725e30650ba7f260bb"
     },
     {
       "path": "web/js/forms.jsx",
@@ -1009,8 +1044,8 @@
     },
     {
       "path": "web/js/mentions.jsx",
-      "bytes": 17383,
-      "sha256": "c9d4244a18e79a24da459fcc7bca3f218500b4efcf8e43b103260feae0085d68"
+      "bytes": 21269,
+      "sha256": "d10a8d205f91b8853d57454022715e8ff40acee6c81f46eec277bb5d4995f23e"
     },
     {
       "path": "web/js/modes.jsx",
@@ -1074,13 +1109,13 @@
     },
     {
       "path": "web/js/views/feed.jsx",
-      "bytes": 12055,
-      "sha256": "7c0d7d0d3f3c13edb8aa7f2edfcd42498641771b5f59257cdda2b2378911638c"
+      "bytes": 12286,
+      "sha256": "8b1a8910050953922b1493c561dd77800bbb678ea2754f68db05b9f55c1b3161"
     },
     {
       "path": "web/js/views/goal.jsx",
-      "bytes": 25283,
-      "sha256": "80c51f28d0040dd9f85b7688122c6a5a01991293b2104597eeae39c23d3102fd"
+      "bytes": 25623,
+      "sha256": "6050c7d037be42fd2fe52c18c3f7de5fbca517ecd9a0a0606ad6e1474bad6095"
     },
     {
       "path": "web/js/views/home.jsx",
@@ -1104,8 +1139,8 @@
     },
     {
       "path": "web/js/views/pulse.jsx",
-      "bytes": 5327,
-      "sha256": "c89607b6d428abd2541bd1b774e48ce83c212c2a74ca9def56b49a6f974f4e34"
+      "bytes": 5498,
+      "sha256": "53876bb0e4e7f96c44c328c08732c13d67d961444dc28e8e1acc486a4763af00"
     },
     {
       "path": "web/js/views/records.jsx",

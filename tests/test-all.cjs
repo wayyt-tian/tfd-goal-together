@@ -4,7 +4,7 @@
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const ALL = ['goals', 'month-filter', 'mentions', 'static', 'scale', 'database', 'import', 'formal', 'operations'];
+const ALL = ['goals', 'month-filter', 'mentions', 'comment-edit', 'static', 'scale', 'database', 'import', 'formal', 'operations'];
 const picked = process.argv.slice(2).filter(name => ALL.includes(name));
 const suites = picked.length ? picked : ALL;
 const started = Date.now();

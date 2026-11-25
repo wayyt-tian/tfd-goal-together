@@ -592,6 +592,8 @@ async function api(request, response, pathname) {
   }
   const voidMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/void$/);
   if (voidMatch && method === 'POST') return mutate(async body => await goals.voidCheckin(user, voidMatch[1], body));
+  const rewriteMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/rewrite$/);
+  if (rewriteMatch && method === 'POST') return mutate(async body => await goals.rewriteCheckin(user, rewriteMatch[1], body));
   const cheerMatch = pathname.match(/^\/api\/events\/(\d+)\/cheer$/);
   if (cheerMatch && method === 'POST') {
     await readBody(request);
@@ -795,7 +797,7 @@ const handle = async (request, response) => {
         const body = request.method === 'GET' ? {} : await readBody(request);
         if (/^\/api\/(users|departments|settings|setup|admin|account)/.test(pathname)) lock = 'organization';else {
           let target = pathname.match(/^\/api\/goals\/([^/]+)/)?.[1] || body.parentId;
-          const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/void/);
+          const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/(?:void|rewrite)/);
           if (checkin) target = (await database.one('SELECT goal_id FROM checkins WHERE id=?', checkin[1]))?.goal_id;
           const event = pathname.match(/^\/api\/events\/(\d+)\/(?:cheer|reaction)/);
           if (event) {

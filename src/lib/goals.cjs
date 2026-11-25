@@ -391,6 +391,11 @@ function createGoalDomain(ctx) {
   }
   function publicEvent(user, row, cheerCounts, mine, reactions = new Map()) {
     const payload = JSON.parse(row.payload || '{}');
+    const withdrawnComment = row.type === 'checkin.created' && payload.comment === true && payload.voided === true;
+    if (withdrawnComment && row.actor_id !== user.id) {
+      payload.note = '';
+      payload.mentions = [];
+    }
     return {
       seq: row.seq,
       at: row.created_at,
@@ -401,7 +406,7 @@ function createGoalDomain(ctx) {
       data: payload,
       cheers: cheerCounts.get(row.seq) || 0,
       cheered: mine.has(row.seq),
-      reactions: reactions.get(row.seq) || []
+      reactions: withdrawnComment ? [] : reactions.get(row.seq) || []
     };
   }
   const FEED_TYPES = ['goal.created', 'goal.split', 'goal.updated', 'goal.archived', 'goal.restored', 'goal.done', 'goal.reopened', 'goal.achieved', 'checkin.created', 'member.joined', 'member.added'];
@@ -1020,14 +1025,16 @@ function createGoalDomain(ctx) {
       parentTitle: goal.parent_id ? m.goals.get(goal.parent_id)?.title || '' : ''
     })));
   }
-  async function createCheckin(user, goalId, body) {
+  async function createCheckin(user, goalId, body, { replaces = null } = {}) {
     const m = model();
     const goal = m.goals.get(goalId);
     requireCondition(goal && !goal.archived_at && canSee(user, goal), '目标不存在。', 404);
     const id = typeof body.id === 'string' && /^[a-z0-9-]{8,64}$/i.test(body.id) ? body.id : 'c-' + crypto.randomUUID();
-    const duplicate = await db.one('SELECT author_id FROM checkins WHERE id=?', id);
+    const duplicate = await db.one('SELECT author_id,goal_id FROM checkins WHERE id=?', id);
     if (duplicate) {
-      requireCondition(duplicate.author_id === user.id, '记录编号重复。', 409);
+      const event = await db.one("SELECT payload FROM events WHERE type='checkin.created' AND ref_id=?", id);
+      const duplicateReplaces = JSON.parse(event?.payload || '{}').replaces || null;
+      requireCondition(duplicate.author_id === user.id && duplicate.goal_id === goal.id && duplicateReplaces === replaces, '记录编号重复。', 409);
       return {
         id,
         seq: currentSeq(),
@@ -1076,7 +1083,8 @@ function createGoalDomain(ctx) {
       comment: !hasValue && !signal,
       simulated: Boolean(body.simulated),
       mentions,
-      replyTo: reply?.seq || null
+      replyTo: reply?.seq || null,
+      ...(replaces ? { replaces } : {})
     });
     for(const userId of new Set(mentions.map(item=>item.userId)))await addNotification(userId,user.id,'mention',seq,reply?.seq || null);
     if(reply && !mentions.some(item=>item.userId===reply.actor_id))await addNotification(reply.actor_id,user.id,'reply',seq,reply.seq);
@@ -1119,13 +1127,42 @@ function createGoalDomain(ctx) {
       seq: achievedSeq || seq
     };
   }
+  // 已归档的记录只向原作者保留状态提示；活动目标先检查可见范围，再检查记录归属。
+  function ownCheckinGoal(user, row) {
+    requireCondition(row, '记录不存在。', 404);
+    const goal = model().goals.get(row.goal_id);
+    requireCondition(goal, '记录不存在。', 404);
+    if (goal.archived_at) {
+      requireCondition(row.author_id === user.id, '记录不存在。', 404);
+      fail(409, '这条记录所在的目标已归档。');
+    }
+    requireCondition(canSee(user, goal), '记录不存在。', 404);
+    requireCondition(row.author_id === user.id, '只能操作自己写的记录。', 403);
+    return goal;
+  }
+  async function rewriteCheckin(user, checkinId, body) {
+    const row = await db.one('SELECT * FROM checkins WHERE id=?', checkinId);
+    const goal = ownCheckinGoal(user, row);
+    const event = await db.one("SELECT payload FROM events WHERE type='checkin.created' AND ref_id=?", row.id);
+    const payload = JSON.parse(event?.payload || '{}');
+    requireCondition(row.value === null && !row.signal && payload.comment === true, '只有纯文字评论和回复可以修改重发。', 400);
+    requireCondition(typeof body.id === 'string' && /^[a-z0-9-]{8,64}$/i.test(body.id) && body.id !== row.id, '请为重发的评论使用一个新的记录编号。');
+    const input = { id: body.id, note: body.note, mentions: body.mentions, replyTo: payload.replyTo || null };
+    const duplicate = await db.one('SELECT id FROM checkins WHERE id=?', body.id);
+    if (duplicate) {
+      // 同一来源和作者的网络重试直接复用已有新流水，不能再次撤回旧记录或重复通知。
+      const result = await createCheckin(user, goal.id, input, { replaces: row.id });
+      return { ...result, rewrittenFrom: row.id };
+    }
+    // 此函数仅由 mutate() 调用：后续校验或写入失败时，撤回标记、事件和通知一起回滚。
+    if (!row.voided_at) await voidCheckin(user, row.id, { reason: '修改后重发' });
+    const result = await createCheckin(user, goal.id, input, { replaces: row.id });
+    return { ...result, rewrittenFrom: row.id };
+  }
   async function voidCheckin(user, checkinId, body) {
     const m = model();
     const row = await db.one('SELECT * FROM checkins WHERE id=?', checkinId);
-    requireCondition(row, '记录不存在。', 404);
-    requireCondition(row.author_id === user.id, '只能撤回自己写的记录。', 403);
-    const goal = m.goals.get(row.goal_id);
-    requireCondition(goal && !goal.archived_at, '这条记录所在的目标已归档。', 409);
+    const goal = ownCheckinGoal(user, row);
     const restore = body.restore === true;
     requireCondition(Boolean(row.voided_at) === restore, restore ? '这条记录本来就有效。' : '这条记录已经撤回了。', 409);
     if (row.value !== null) {
@@ -1153,10 +1190,13 @@ function createGoalDomain(ctx) {
   } = {}) {
     const range = selectedMonthRange(month);
     const m = model();
-    const clauses = ['author_id=?'];
-    const params = [user.id];
+    const allowed = new Set(visibility(user).visible.keys());
+    // 归档记录沿用归档列表的授权；记录作者身份本身不扩大目标的查看范围。
+    for (const goal of m.goals.values()) if (goal.archived_at && (user.role === 'owner' || goal.archived_by === user.id || canManage(user, goal, m))) allowed.add(goal.id);
+    const clauses = ['author_id=?', 'goal_id=ANY(?::text[])'];
+    const params = [user.id, [...allowed]];
     if (before) { clauses.push('created_at < ?'); params.push(before); }
-    // 按目标周期过滤后再分页，补记的日期和提交时间都不改变目标所属月份。
+    // 按目标权限和周期过滤后再分页，补记的日期和提交时间都不改变目标所属月份。
     if (range) { clauses.push('goal_id IN (SELECT id FROM goals WHERE start_date<=? AND end_date>=?)'); params.push(range[1], range[0]); }
     const rows = await db.many(`SELECT * FROM checkins WHERE ${clauses.join(' AND ')} ORDER BY created_at DESC LIMIT ?`, ...params, Math.min(100, Number(limit) || 30));
     return {
@@ -1349,6 +1389,7 @@ function createGoalDomain(ctx) {
     archivedList,
     createCheckin,
     voidCheckin,
+    rewriteCheckin,
     myCheckins,
     goalDetail,
     toggleCheer,

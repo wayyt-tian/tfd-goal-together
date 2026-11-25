@@ -2,7 +2,7 @@ import React from "react";
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 动态：把每一条变化翻译成一句人话。目标页、动态页、首页的“刚刚”都用这里的写法。
 import { get } from "../api.js";
-import { MentionText, EventFeedback } from "../mentions.jsx";
+import { MentionText, EventFeedback, CommentActions } from "../mentions.jsx";
 import { store, goal as getGoal, person, ancestors, eventMatchesMonth } from "../store.js";
 import { esc, icon, avatar, num, pct, relTime, dayLabel, localDate, avatarStack, shortDate } from "../ui.jsx";
 let seedToken = 0;
@@ -60,10 +60,10 @@ export function describe(e) {
     case 'checkin.created':
       {
         if (d.comment) return {
-          icon: 'message-circle',
-          tone: 'talk',
-          text: <>{actor}{" 在 "}{title}{" 说"}</>,
-          quote: d.note,
+          icon: d.voided ? 'rotate-ccw' : 'message-circle',
+          tone: d.voided ? 'quiet' : 'talk',
+          text: <>{actor}{" 在 "}{title}{d.voided ? ' 撤回了一条评论' : ' 说'}</>,
+          quote: d.voided ? '' : d.note,
           voided: d.voided
         };
         const parts = [];
@@ -178,7 +178,7 @@ export function eventItem(e, {
   const cs = store.cheers.get(e.seq);
   const cheers = cs?.count ?? e.cheers,
     cheered = cs?.cheered ?? e.cheered;
-  return <Ui as="li" className={`ev tone-${info.tone}${fresh ? ' fresh' : ''}${info.big ? ' big' : ''}${info.voided ? ' voided' : ''}`} data-key={`ev-${e.seq}`} key={`ev-${e.seq}`} data-event-seq={e.seq} data-targeted={targeted}>{"\n    "}<Ui as="div" className={"ev-av"}>{avatar(e.actorId, 'sm')}<Ui as="i" className={"ev-ic"}>{icon(info.icon)}</Ui></Ui>{"\n    "}<Ui as="div" className={"ev-body"}>{"\n      "}<Ui as="p" className={"ev-text"}>{info.text}{info.voided ? <>{" "}<Ui as="small" className={"muted"}>{"（已撤回）"}</Ui></> : ''}</Ui>{"\n      "}{info.sub ? <Ui as="p" className={"ev-sub"}>{info.sub}</Ui> : ''}{e.data?.replyTo ? <p className="ev-reply-source">回复了 <a href={`#/g/${encodeURIComponent(e.goalId)}/feed?event=${e.data.replyTo}&month=${store.month}`}>一条评论</a></p> : null}{"\n      "}{info.quote ? <Ui as="blockquote"><MentionText note={info.quote} mentions={e.data?.mentions} /></Ui> : ''}{"\n      "}{info.signal === 'help' ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{"需要支持"}</Ui> : info.signal === 'watch' ? <Ui as="span" className={"chip tone-watch sm"}>{icon('hourglass')}{"有点担心"}</Ui> : ''}{"\n      "}{info.people?.length > 1 ? <Ui as="div" className={"ev-people"}>{avatarStack(info.people, 6)}</Ui> : ''}{"\n      "}<Ui as="div" className={"ev-meta"}><Ui as="time" datetime={esc(e.at)} title={esc(e.at.replace('T', ' ').slice(0, 16))}>{relTime(e.at)}</Ui>{path && !compact ? <Ui as="span" className={"ev-path"}>{path}</Ui> : ''}{e.data?.simulated ? <Ui as="span" className={"sim"}>{"演示"}</Ui> : ''}{"\n        "}<Ui as="span" className={"grow"} />{"\n        "}{e.type !== 'checkin.created' && canComment && getGoal(e.goalId) && !compact ? <Ui as="button" type={"button"} className={"ev-btn"} data-act={"comment"} data-id={esc(e.goalId)} aria-label={"回复"}>{icon('message-circle')}<Ui as="span">{"回复"}</Ui></Ui> : ''}{"\n        "}{e.type !== 'checkin.created' ? <Ui as="button" type={"button"} className={`ev-btn cheer${cheered ? ' on' : ''}`} data-act={"cheer"} data-seq={e.seq} aria-label={"点赞"} aria-pressed={Boolean(cheered)}>{icon('heart')}<Ui as="span">{cheers || ''}</Ui></Ui> : null}{"\n      "}</Ui>{"\n    "}{e.type === 'checkin.created' && getGoal(e.goalId) && !compact ? <EventFeedback event={e} canReply={canComment} /> : null}</Ui></Ui>;
+  return <Ui as="li" className={`ev tone-${info.tone}${fresh ? ' fresh' : ''}${info.big ? ' big' : ''}${info.voided ? ' voided' : ''}${info.voided && e.data?.comment ? ' comment-withdrawn' : ''}`} data-key={`ev-${e.seq}`} key={`ev-${e.seq}`} data-event-seq={e.seq} data-targeted={targeted}>{"\n    "}<Ui as="div" className={"ev-av"}>{avatar(e.actorId, 'sm')}<Ui as="i" className={"ev-ic"}>{icon(info.icon)}</Ui></Ui>{"\n    "}<Ui as="div" className={"ev-body"}>{"\n      "}<Ui as="p" className={"ev-text"}>{info.text}{info.voided && !e.data?.comment ? <>{" "}<Ui as="small" className={"muted"}>{"（已撤回）"}</Ui></> : ''}</Ui>{"\n      "}{info.sub ? <Ui as="p" className={"ev-sub"}>{info.sub}</Ui> : ''}{e.data?.replyTo ? <p className="ev-reply-source">回复了 <a href={`#/g/${encodeURIComponent(e.goalId)}/feed?event=${e.data.replyTo}&month=${store.month}`}>一条评论</a></p> : null}{"\n      "}{info.quote ? <Ui as="blockquote"><MentionText note={info.quote} mentions={e.data?.mentions} /></Ui> : ''}{"\n      "}{info.signal === 'help' ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{"需要支持"}</Ui> : info.signal === 'watch' ? <Ui as="span" className={"chip tone-watch sm"}>{icon('hourglass')}{"有点担心"}</Ui> : ''}{"\n      "}{info.people?.length > 1 ? <Ui as="div" className={"ev-people"}>{avatarStack(info.people, 6)}</Ui> : ''}{"\n      "}<Ui as="div" className={"ev-meta"}><Ui as="time" datetime={esc(e.at)} title={esc(e.at.replace('T', ' ').slice(0, 16))}>{relTime(e.at)}</Ui>{path && !compact ? <Ui as="span" className={"ev-path"}>{path}</Ui> : ''}{e.data?.simulated ? <Ui as="span" className={"sim"}>{"演示"}</Ui> : ''}{"\n        "}<Ui as="span" className={"grow"} />{"\n        "}{e.type !== 'checkin.created' && canComment && getGoal(e.goalId) && !compact ? <Ui as="button" type={"button"} className={"ev-btn"} data-act={"comment"} data-id={esc(e.goalId)} aria-label={"回复"}>{icon('message-circle')}<Ui as="span">{"回复"}</Ui></Ui> : ''}{"\n        "}{e.type !== 'checkin.created' ? <Ui as="button" type={"button"} className={`ev-btn cheer${cheered ? ' on' : ''}`} data-act={"cheer"} data-seq={e.seq} aria-label={"点赞"} aria-pressed={Boolean(cheered)}>{icon('heart')}<Ui as="span">{cheers || ''}</Ui></Ui> : null}{"\n      "}</Ui>{"\n    "}{e.type === 'checkin.created' && getGoal(e.goalId) && !compact ? <><EventFeedback event={e} canReply={canComment} /><CommentActions event={e} /></> : null}</Ui></Ui>;
 }
 export function grouped(events, options) {
   const groups = [];

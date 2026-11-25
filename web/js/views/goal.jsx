@@ -1,6 +1,6 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 目标页：一页讲清楚“这个目标是什么、谁在做、做到哪了、往下由哪些路径组成”。
-import { get } from "../api.js";
+import { get, getEventHead } from "../api.js";
 import { store, goal as getGoal, children, ancestors, person, mutate, isAdmin, periodChildren, goalMatchesMonth, eventMatchesMonth } from "../store.js";
 import { esc, icon, num, pct, points, bar, ring, statusChip, flags, avatar, avatarStack, period, shortDate, kindLabel, emptyState, toast, busy, relTime, daysSince } from "../ui.jsx";
 import { childRow, outline, byAttention, needsCare, goalCard, lastText, flashAttr } from "./cards.jsx";
@@ -18,6 +18,7 @@ function fresh(id) {
     events: [],
     next: null,
     eventsLoaded: false,
+    eventsToken: 0,
     loadingMore: false,
     filter: 'all',
     mode: 'next',
@@ -47,12 +48,16 @@ async function loadEvents() {
   const state = s;
   const id = s.id;
   const month = s.month;
+  const token = ++state.eventsToken;
   try {
     const {
       items,
       next
-    } = await get(`/api/events?goal=${encodeURIComponent(id)}&subtree=1&limit=20&month=${month}`);
-    if (s !== state || store.month !== month) return;
+    } = await getEventHead(`/api/events?goal=${encodeURIComponent(id)}&subtree=1&limit=20&month=${month}`, {
+      anchor: state.eventsLoaded ? state.events[0]?.seq || 0 : null,
+      current: () => s === state && token === state.eventsToken && store.month === month
+    });
+    if (s !== state || token !== state.eventsToken || store.month !== month) return;
     const known = new Map(s.events.map(e => [e.seq, e]));
     const merged = new Map(known);
     const freshAt = Date.now();
@@ -65,11 +70,11 @@ async function loadEvents() {
     });
     s.events = [...merged.values()].filter(event => eventMatchesMonth(event)).sort((a, b) => b.seq - a.seq);
     if (s.focusedSeq) await loadFocusedEvent(state);
-    if (s !== state || store.month !== month) return;
+    if (s !== state || token !== state.eventsToken || store.month !== month) return;
     if (!s.eventsLoaded) s.next = next;
     s.eventsLoaded = true;
   } catch {
-    if (s === state && store.month === month) s.eventsLoaded = true;
+    if (s === state && token === state.eventsToken && store.month === month) s.eventsLoaded = true;
   }
 }
 async function loadFocusedEvent(state = s) {

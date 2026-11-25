@@ -23,7 +23,7 @@ const { postgresTool }=require('../src/db/backup.cjs');
   await post('anonymous','/api/account/activate',{token,password});
   await post(key,'/api/login',{phone,password});
  }
- let goal,hidden,original,reply,mentionedReply;
+ let goal,hidden,original,reply,mentionedReply;const deletionRecords=[];
  try{await run('评论提及、通知与反馈',[
   ['真实账号及同名同事准备，候选人按目标可见权限过滤',async()=>{
    const setupToken=JSON.parse(fs.readFileSync(path.join(s.dir,'setup-token.json'))).token;
@@ -106,6 +106,69 @@ const { postgresTool }=require('../src/db/backup.cjs');
    for(const query of ['?before=oops','?before=1e3','?before=99999999999999999999','?filter=unknown'])assert.equal((await call('a','GET','/api/notifications'+query)).status,400);
    assert.equal((await call('a','GET','/api/events?event=oops')).status,400);
    assert.equal((await call('a','POST','/api/events/999999999999999999999999999999/reaction',{reaction:'ok'})).status,400);
+  }],
+  ['纯评论和文字回复仅原作者可撤回，公司负责人及目标创建者没有代删权限',async()=>{
+   for(const body of [
+    {id:'collab-delete-own-comment',note:'@虚构协作发起者 虚构待纠正评论',mentions:[mention(1,'虚构协作发起者')]},
+    {id:'collab-delete-own-reply',note:'虚构待纠正文字回复',replyTo:original}
+   ]){
+    const seq=(await post('b',`/api/goals/${goal}/checkins`,body)).result.seq;
+    deletionRecords.push({body,seq});
+   }
+   const beforeRows=await s.database.many('SELECT * FROM checkins WHERE id=ANY(?::text[]) ORDER BY id',deletionRecords.map(item=>item.body.id));
+   const beforeSeq=(await boot('owner')).seq;
+   for(const {body} of deletionRecords){
+    assert.equal((await call('owner','POST',`/api/checkins/${body.id}/void`,{})).status,403,'公司负责人兼目标创建者也不能撤回成员的评论或回复');
+    assert.equal((await call('a','POST',`/api/checkins/${body.id}/void`,{})).status,403,'其他协作者不能撤回别人的评论或回复');
+    assert.equal((await call('outside','POST',`/api/checkins/${body.id}/void`,{})).status,404,'无目标查看权限时不泄露记录是否存在');
+   }
+   assert.deepEqual(await s.database.many('SELECT * FROM checkins WHERE id=ANY(?::text[]) ORDER BY id',deletionRecords.map(item=>item.body.id)),beforeRows);
+   assert.equal((await boot('owner')).seq,beforeSeq,'被拒绝的撤回不推进事件游标');
+   for(const {seq} of deletionRecords)await post('a',`/api/events/${seq}/reaction`,{reaction:'get'});
+  }],
+  ['作者软撤回保留原流水并隐藏正文和通知，新编号重发追加记录不覆盖旧行',async()=>{
+   const beforeCount=(await s.database.one('SELECT COUNT(*) AS n FROM checkins')).n;
+   const beforeSeq=(await boot('owner')).seq;
+   const payloads=new Map();
+   for(const {body,seq} of deletionRecords){
+    payloads.set(seq,JSON.parse((await s.database.one('SELECT payload FROM events WHERE seq=?',seq)).payload));
+    assert.ok((await notifications('owner')).items.some(item=>item.event.seq===seq));
+    await post('b',`/api/checkins/${body.id}/void`,{reason:'虚构评论纠错'});
+    const row=await s.database.one('SELECT * FROM checkins WHERE id=?',body.id);
+    assert.equal(row.note,body.note);assert.equal(row.author_id,ids.b);assert.ok(row.voided_at);assert.equal(row.voided_by,ids.b);
+    const raw=await s.database.one('SELECT * FROM events WHERE seq=?',seq);
+    assert.equal(raw.type,'checkin.created');assert.equal(raw.ref_id,body.id);
+    assert.deepEqual(JSON.parse(raw.payload),{...payloads.get(seq),voided:true},'只追加撤回标记，原评论事件正文、提及和回复来源保持不变');
+    const mine=await event('b',seq),other=await event('owner',seq);
+    assert.equal(mine.data.note,body.note,'作者仍可载入原文作为重新编辑草稿');
+    assert.deepEqual(mine.data.mentions,payloads.get(seq).mentions);
+    assert.equal(other.data.note,'');assert.deepEqual(other.data.mentions,[]);
+    assert.ok(!JSON.stringify(other).includes(body.note),'非作者的动态响应不包含已撤回正文');
+    assert.deepEqual(mine.reactions,[]);assert.deepEqual(other.reactions,[],'撤回后不展示历史表情结果');
+    assert.ok(!(await notifications('owner')).items.some(item=>item.event.seq===seq));
+    assert.ok(!(await notifications('b')).items.some(item=>item.event.seq===seq));
+    assert.equal((await call('a','POST',`/api/events/${seq}/reaction`,{reaction:'cheer'})).status,404);
+    assert.equal((await call('a','POST',`/api/goals/${goal}/checkins`,{note:'虚构撤回后回复',replyTo:seq})).status,404);
+    assert.equal((await call('b','POST',`/api/checkins/${body.id}/void`,{})).status,409);
+   }
+   const delta=await get('owner','/api/delta?since='+beforeSeq);
+   for(const {seq} of deletionRecords){
+    const changed=delta.events.find(item=>item.seq===seq);assert.ok(changed?.data.voided);
+    assert.equal(changed.data.note,'');assert.deepEqual(changed.data.mentions,[]);assert.deepEqual(changed.reactions,[]);
+   }
+   const resent=[];
+   for(const {body,seq} of deletionRecords){
+    const nextBody={...body,id:body.id+'-resent',note:body.note+'（虚构更正后重发）'};
+    const next=(await post('b',`/api/goals/${goal}/checkins`,nextBody)).result;resent.push(next.id);
+    assert.notEqual(next.id,body.id);assert.notEqual(next.seq,seq);
+    const fresh=await event('owner',next.seq);assert.equal(fresh.data.note,nextBody.note);assert.ok(!fresh.data.voided);
+    assert.ok((await notifications('owner')).items.some(item=>item.event.seq===next.seq));
+    assert.equal((await s.database.one('SELECT note FROM checkins WHERE id=?',body.id)).note,body.note);
+    assert.ok((await s.database.one('SELECT voided_at FROM checkins WHERE id=?',body.id)).voided_at);
+   }
+   assert.equal((await s.database.one('SELECT COUNT(*) AS n FROM checkins')).n,beforeCount+2,'重发新增两条记录，原评论与原回复各自保留');
+   assert.equal((await get('owner','/api/goals/'+goal)).goal.stat.value,0,'纯评论纠错不改变目标数字');
+   for(const id of resent)await post('b',`/api/checkins/${id}/void`,{reason:'虚构纠错用例结束'});
   }],
   ['撤回隐藏提及及相关反馈/回复通知，恢复保留原流水和反馈',async()=>{
    await post('owner','/api/checkins/collab-original/void',{});
