@@ -17,8 +17,10 @@ const dayNum = s => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, N
 const round4 = v => Math.round(v * 10000) / 10000;
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const monthRange = period => {
-  const [y, m] = period.split('-').map(Number);
-  return [`${period}-01`, new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)];
+  const lastDay = new Date(`${period}-01T00:00:00.000Z`);
+  lastDay.setUTCDate(32);
+  lastDay.setUTCDate(0);
+  return [`${period}-01`, lastDay.toISOString().slice(0, 10)];
 };
 function createGoalDomain(ctx) {
   const {
@@ -400,6 +402,12 @@ function createGoalDomain(ctx) {
     };
   }
   const FEED_TYPES = ['goal.created', 'goal.split', 'goal.updated', 'goal.archived', 'goal.restored', 'goal.done', 'goal.reopened', 'goal.achieved', 'checkin.created', 'member.joined', 'member.added'];
+  function selectedMonthRange(month) {
+    if (month === null) return null;
+    requireCondition(typeof month === 'string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(month), '月份格式不正确，请使用 YYYY-MM。');
+    return monthRange(month);
+  }
+  const goalInMonth = (goal, range) => !range || goal && goal.start_date <= range[1] && goal.end_date >= range[0];
   async function eventsFor(user, {
     before = null,
     after = null,
@@ -407,8 +415,10 @@ function createGoalDomain(ctx) {
     goalId = null,
     subtree = false,
     filter = 'all',
-    personId = null
+    personId = null,
+    month = null
   } = {}) {
+    const range = selectedMonthRange(month);
     const m = model();
     const {
       visible,
@@ -420,7 +430,11 @@ function createGoalDomain(ctx) {
       requireCondition(goal && visible.has(goalId), '目标不存在或没有查看权限。', 404);
       goalSet = new Set([goalId, ...(subtree ? descendants(m, goal).map(g => g.id) : [])]);
     }
-    const allowed = [...visible.keys()].filter(id => !goalSet || goalSet.has(id));
+    const allowed = [...visible.keys()].filter(id => {
+      if (goalSet && !goalSet.has(id)) return false;
+      const goal = m.goals.get(id);
+      return goalInMonth(goal, range);
+    });
     if (!allowed.length) return { items: [], next: null };
     const clauses = ['type=ANY(?::text[])','goal_id=ANY(?::text[])'];
     const params = [FEED_TYPES,allowed];
@@ -1009,10 +1023,17 @@ function createGoalDomain(ctx) {
   }
   async function myCheckins(user, {
     before = null,
-    limit = 30
+    limit = 30,
+    month = null
   } = {}) {
+    const range = selectedMonthRange(month);
     const m = model();
-    const rows = await db.many(`SELECT * FROM checkins WHERE author_id=?${before ? ' AND created_at < ?' : ''} ORDER BY created_at DESC LIMIT ?`, ...[user.id, ...(before ? [before] : []), Math.min(100, Number(limit) || 30)]);
+    const clauses = ['author_id=?'];
+    const params = [user.id];
+    if (before) { clauses.push('created_at < ?'); params.push(before); }
+    // 按目标周期过滤后再分页，补记的日期和提交时间都不改变目标所属月份。
+    if (range) { clauses.push('goal_id IN (SELECT id FROM goals WHERE start_date<=? AND end_date>=?)'); params.push(range[1], range[0]); }
+    const rows = await db.many(`SELECT * FROM checkins WHERE ${clauses.join(' AND ')} ORDER BY created_at DESC LIMIT ?`, ...params, Math.min(100, Number(limit) || 30));
     return {
       items: rows.map(row => ({
         id: row.id,
@@ -1030,7 +1051,8 @@ function createGoalDomain(ctx) {
       next: rows.length ? rows[rows.length - 1].created_at : null
     };
   }
-  async function goalDetail(user, goalId) {
+  async function goalDetail(user, goalId, { month = null } = {}) {
+    const range = selectedMonthRange(month);
     const m = model();
     const goal = m.goals.get(goalId);
     requireCondition(goal && !goal.archived_at && canSee(user, goal), '目标不存在或没有查看权限。', 404);
@@ -1055,7 +1077,7 @@ function createGoalDomain(ctx) {
       });
       return contributions.get(id);
     };
-    const nodes = [goal, ...descendants(m, goal)];
+    const nodes = [goal, ...descendants(m, goal)].filter(node => goalInMonth(node, range));
     const shown = nodes.filter(node => visible.get(node.id) === 'own');
     const hiddenLeaves = nodes.filter(node => visible.get(node.id) !== 'own' && !(m.kids.get(node.id) || []).length).length;
     const measureNodes = goal.kind === 'measure' ? shown.filter(node => node.kind === 'measure' && node.unit === goal.unit) : [];
@@ -1085,7 +1107,7 @@ function createGoalDomain(ctx) {
         if (stat.ownLast && (!c.lastDate || stat.ownLast > c.lastDate)) c.lastDate = stat.ownLast;
       }
     }
-    const aligned = [...m.goals.values()].filter(g => g.align_id === goal.id && !g.archived_at && canSee(user, g)).map(g => g.id);
+    const aligned = [...m.goals.values()].filter(g => g.align_id === goal.id && !g.archived_at && canSee(user, g) && goalInMonth(g, range)).map(g => g.id);
     return {
       goal: publicGoal(user, goal, m, visible.get(goal.id)),
       contributions: [...contributions.values()].map(c => ({

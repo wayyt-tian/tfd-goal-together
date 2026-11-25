@@ -24,6 +24,29 @@ CONFIG = json.loads((ROOT / 'deploy/production.json').read_text())
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_platform_inspection_resolves_docker29_manifest_index_to_config_identity(self):
+        reference = 'goal-together-app:fixture'
+        index = {'Id': 'sha256:manifest-index', 'Os': '', 'Architecture': ''}
+        actual = {'Id': 'sha256:amd64-config', 'Os': 'linux', 'Architecture': 'amd64'}
+        with patch.object(server, 'run', side_effect=[json.dumps(index), json.dumps(actual)]) as command:
+            self.assertEqual(server.inspect_images([reference], platform='linux/amd64'), [actual])
+        self.assertEqual(command.call_count, 2)
+        self.assertEqual(command.call_args_list[0].args[0], ['docker', 'image', 'inspect', '--format', server.IMAGE_FIELDS, reference])
+        self.assertEqual(command.call_args_list[1].args[0], ['docker', 'image', 'inspect', '--platform', 'linux/amd64', '--format', server.IMAGE_FIELDS, reference])
+
+    def test_native_inspection_and_old_server_calls_keep_the_original_command(self):
+        reference = 'goal-together-app:fixture'
+        native = {'Id': 'sha256:native-config', 'Os': 'linux', 'Architecture': 'arm64'}
+        for requested in [None, 'linux/amd64']:
+            with self.subTest(platform=requested), patch.object(server, 'run', return_value=json.dumps(native)) as command:
+                self.assertEqual(server.inspect_images([reference], platform=requested), [native])
+                command.assert_called_once_with(['docker', 'image', 'inspect', '--format', server.IMAGE_FIELDS, reference])
+        index = {'Id': 'sha256:manifest-index', 'Os': None, 'Architecture': None}
+        with patch.object(server, 'run', return_value=json.dumps(index)) as command:
+            self.assertEqual(server.inspect_images([reference]), [index])
+            self.assertEqual(command.call_count, 1)
+            self.assertNotIn('--platform', command.call_args.args[0])
+
     def test_portable_archive_uses_commit_not_private_or_uncommitted_files(self):
         with tempfile.TemporaryDirectory(prefix='换机器 发布 ') as temporary:
             project = Path(temporary)
@@ -163,8 +186,9 @@ class ReleaseTests(unittest.TestCase):
                 if args[1:3] == ['image', 'inspect']:
                     return json.dumps({'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64'})
                 return ''
-            with tempfile.TemporaryDirectory() as transfer, patch.object(server, 'verify_source'), patch.object(server, 'run', side_effect=fake_run):
+            with tempfile.TemporaryDirectory() as transfer, patch.object(server, 'verify_source'), patch.object(server, 'run', side_effect=fake_run), patch.dict(release.os.environ, {'DOCKER_DEFAULT_PLATFORM': 'linux/amd64'}), patch.object(server, 'inspect_images', wraps=server.inspect_images) as inspect:
                 artifacts, _ = release.build_local(project, commit, CONFIG, metadata, transfer)
+                inspect.assert_called_once_with(['goal-together-app:fixture'], platform='linux/amd64')
                 saved = artifacts['image.tar']
             self.assertEqual(saved.read_bytes(), b'recoverable-image')
             self.assertEqual(saved.stat().st_mode & 0o777, 0o600)

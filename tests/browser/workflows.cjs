@@ -30,7 +30,7 @@ const {startServer,ok,run}=require('../test-helpers.cjs');
    assert.equal(await dialog().locator('[name=startDate]').inputValue(),'2026-11-23');
    await dialog().locator('[name=note]').fill('虚构说明，保留 & 符号');
    await dialog().locator('[data-submit]').click();await page.waitForURL(/#\/g\//);await page.waitForSelector('.goal-head');await page.waitForTimeout(220);
-   id=decodeURIComponent(new URL(page.url()).hash.split('/')[2]);
+   id=decodeURIComponent(new URL(page.url()).hash.split('?')[0].split('/')[2]);
    assert.match(await page.locator('h1').innerText(),/虚构 React 目标 <&>/);
   }],
   ['记进展、留言、撤回和恢复',async()=>{

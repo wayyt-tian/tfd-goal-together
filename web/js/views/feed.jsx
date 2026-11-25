@@ -2,13 +2,21 @@ import React from "react";
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 动态：把每一条变化翻译成一句人话。目标页、动态页、首页的“刚刚”都用这里的写法。
 import { get } from "../api.js";
-import { store, goal as getGoal, person, ancestors } from "../store.js";
+import { store, goal as getGoal, person, ancestors, eventMatchesMonth } from "../store.js";
 import { esc, icon, avatar, num, pct, relTime, dayLabel, localDate, avatarStack, shortDate } from "../ui.jsx";
+let seedToken = 0;
+let seededMonth = null;
 export async function feedSeed() {
+  const month = store.month;
+  const token = ++seedToken;
+  if (seededMonth !== month) {
+    store.feed = [];
+    store.feedSeeded = false;
+    seededMonth = month;
+  }
   try {
-    const {
-      items
-    } = await get('/api/events?limit=60');
+    const { items } = await get(`/api/events?limit=60&month=${encodeURIComponent(month)}`);
+    if (token !== seedToken || store.month !== month) return;
     const known = new Set(store.feed.map(e => e.seq));
     store.feed = [...store.feed, ...items.filter(e => !known.has(e.seq))].sort((a, b) => b.seq - a.seq).slice(0, 300);
     store.feedSeeded = true;
@@ -181,7 +189,7 @@ export function grouped(events, options) {
 
 // 一句话的“刚刚”滚动条
 export function ticker(limit = 1) {
-  const list = store.feed.filter(e => e.type !== 'goal.updated').slice(0, limit);
+  const list = store.feed.filter(e => eventMatchesMonth(e) && e.type !== 'goal.updated').slice(0, limit);
   if (!list.length) return '';
   return joinNodes(list.map(e => {
     const info = describe(e);
@@ -192,7 +200,7 @@ export function ticker(limit = 1) {
 // 你不在的时候发生了什么
 export function awaySummary() {
   if (!store.lastSeenSeq || !store.feedSeeded) return null;
-  const list = store.feed.filter(e => e.seq > store.lastSeenSeq && e.actorId !== store.me.id && !e.fresh);
+  const list = store.feed.filter(e => eventMatchesMonth(e) && e.seq > store.lastSeenSeq && e.actorId !== store.me.id && !e.fresh);
   if (!list.length) return null;
   const count = type => list.filter(e => e.type === type).length;
   const helps = list.filter(e => e.type === 'checkin.created' && e.data?.signal === 'help');

@@ -1,9 +1,10 @@
 // 前端状态：只保存服务端按权限过滤后的数据；所有汇总值都来自服务端。
 import { get, request, ApiError } from './api.js';
+import { validMonth, overlapsMonth } from './period.js';
 
 const listeners = new Set();
 export const store = {
-  ready: false, me: null, access: null, settings: null, today: '', seq: 0, lastSeenSeq: 0, lastSeenAt: null, onboarded: true,
+  ready: false, me: null, access: null, settings: null, today: '', month: '', seq: 0, lastSeenSeq: 0, lastSeenAt: null, onboarded: true,
   mode: 'formal', availableModes: [], demo: false, demoLive: false, people: new Map(), departments: [], goals: new Map(), kids: new Map(),
   online: 0, live: 'connecting', version: 0, recent: new Map(), feed: [], cheers: new Map(), cheersReceived: [], migration: null, directoryInitialization: null
 };
@@ -31,6 +32,7 @@ export function load(data) {
   store.people = new Map(data.people.map(person => [person.id, person]));
   store.departments = data.departments;
   store.goals = new Map(data.goals.map(goal => [goal.id, goal]));
+  if (!validMonth(store.month)) store.month = data.today.slice(0, 7);
   index();
   changed('load');
 }
@@ -117,6 +119,22 @@ export function markSeen(seq) { store.lastSeenSeq = seq; }
 // ---------- 读取辅助 ----------
 export const goal = id => store.goals.get(id);
 export const children = id => store.kids.get(id) || [];
+export const goalMatchesMonth = (g, month = store.month) => overlapsMonth(g, month);
+export const periodGoals = () => [...store.goals.values()].filter(g => goalMatchesMonth(g));
+// 月外祖先只作路径上下文；保留原始目标和服务端完整汇总。
+export function periodTreeIds() {
+  const ids = new Set();
+  for (const g of periodGoals()) {
+    ids.add(g.id);
+    for (const ancestor of ancestors(g)) ids.add(ancestor.id);
+  }
+  return ids;
+}
+export function periodChildren(id) {
+  const ids = periodTreeIds();
+  return children(id).filter(g => ids.has(g.id));
+}
+export const eventMatchesMonth = event => goalMatchesMonth(store.goals.get(event.goalId));
 export const person = id => store.people.get(id) || { id, name: '未知成员', dept: '', title: '', active: false };
 export function ancestors(g) {
   const list = [];

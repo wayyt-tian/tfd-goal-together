@@ -543,14 +543,16 @@ async function api(request, response, pathname) {
       goalId: params.get('goal') || null,
       subtree: params.get('subtree') === '1',
       filter: ['all', 'mine', 'team', 'help', 'new'].includes(params.get('filter')) ? params.get('filter') : 'all',
-      personId: params.get('person') ? Number(params.get('person')) : null
+      personId: params.get('person') ? Number(params.get('person')) : null,
+      month: params.get('month')
     }));
   }
   if (pathname === '/api/archived' && method === 'GET') return send(response, 200, {
     items: await goals.archivedList(user)
   });
   if (pathname === '/api/checkins' && method === 'GET') return send(response, 200, await goals.myCheckins(user, {
-    before: query(request).get('before')
+    before: query(request).get('before'),
+    month: query(request).get('month')
   }));
   if (pathname === '/api/me/seen' && method === 'POST') {
     const body = await readBody(request);
@@ -563,7 +565,7 @@ async function api(request, response, pathname) {
   const goalMatch = pathname.match(/^\/api\/goals\/([A-Za-z0-9-]{1,80})(?:\/(split|join|done|archive|restore|checkins))?$/);
   if (goalMatch) {
     const [, id, action] = goalMatch;
-    if (!action && method === 'GET') return send(response, 200, await goals.goalDetail(user, id));
+    if (!action && method === 'GET') return send(response, 200, await goals.goalDetail(user, id, { month: query(request).get('month') }));
     if (!action && method === 'PATCH') return mutate(async body => await goals.updateGoal(user, id, body));
     if (action && method === 'POST') {
       const handlers = {

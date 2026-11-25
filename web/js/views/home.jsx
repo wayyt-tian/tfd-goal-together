@@ -1,6 +1,6 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // “我的”：打开就知道三件事——我和哪些公司目标有关、哪些要我动手、刚刚发生了什么。
-import { store, rootOf, isLead, isAdmin, teamSet, person } from "../store.js";
+import { store, rootOf, isLead, isAdmin, teamSet, person, periodGoals, goalMatchesMonth } from "../store.js";
 import { esc, icon, greeting, avatar, avatarStack, emptyState, relTime, shortDate } from "../ui.jsx";
 import { goalCard, byAttention, section, personSummary, needsCare, worstChip } from "./cards.jsx";
 import { awaySummary, ticker } from "./feed.jsx";
@@ -10,7 +10,7 @@ const MAX = 6;
 const isPersonalRoot = g => g.scope === 'personal' && !g.parentId;
 function lists() {
   const me = store.me.id;
-  const all = [...store.goals.values()];
+  const all = periodGoals();
   const owned = all.filter(g => g.ownerId === me && !isPersonalRoot(g)).sort(byAttention);
   const joined = all.filter(g => g.memberIds.includes(me) && !isPersonalRoot(g)).sort(byAttention);
   const personal = all.filter(g => isPersonalRoot(g) && (g.ownerId === me || g.memberIds.includes(me))).sort(byAttention);
@@ -26,7 +26,7 @@ function summaryLine({
   personal
 }) {
   const linked = [...owned, ...joined, ...personal];
-  if (!linked.length) return '你还没有关联的目标。可以去目标地图找一个想参与的，或者先发起一个自主目标。';
+  if (!linked.length) return '所选月份还没有与你关联的目标。可以切换月份，去目标地图看看，或发起这个月的自主目标。';
   const c = st => linked.filter(g => g.stat?.status === st).length;
   const me = store.me.id;
   const open = g => g.stat && g.stat.status !== 'done' && !g.doneAt;
@@ -59,7 +59,7 @@ function rootChips({
     roots.set(r.id, r);
   }
   if (!roots.size) return '';
-  return <Ui as="div" className={"roots"}><Ui as="span" className={"muted"}>{"你在为这些公司目标出力"}</Ui>{joinNodes([...roots.values()].map(r => <Ui as="a" className={`root-chip tone-${r.stat?.status === 'done' ? 'done' : r.stat?.status || 'muted'}`} href={`#/g/${esc(r.id)}`}><Ui as="i" className={"dot"} />{esc(r.title)}</Ui>), '')}</Ui>;
+  return <Ui as="div" className={"roots"}><Ui as="span" className={"muted"}>{"你在为这些公司目标出力"}</Ui>{joinNodes([...roots.values()].map(r => <Ui as="a" className={`root-chip tone-${r.stat?.status === 'done' ? 'done' : r.stat?.status || 'muted'}`} href={`#/g/${esc(r.id)}`}><Ui as="i" className={"dot"} />{esc(r.title)}{!goalMatchesMonth(r) ? <Ui as="small">{" · 路径上下文"}</Ui> : null}</Ui>), '')}</Ui>;
 }
 function awayStrip() {
   const a = awaySummary();
@@ -69,7 +69,7 @@ function awayStrip() {
 }
 function handoverStrip() {
   if (!isAdmin()) return '';
-  const n = [...store.goals.values()].filter(g => !person(g.ownerId).active).length;
+  const n = periodGoals().filter(g => !person(g.ownerId).active).length;
   if (!n) return '';
   return <Ui as="a" className={"away warn"} href={"#/admin/members?show=inactive"} data-key={"handover"} key={"handover"}>{icon('move-right')}<Ui as="span"><Ui as="b">{"有 "}{n}{" 个目标等待交接"}</Ui>{"负责人账号已停用（多为旧版的演示角色），交给在职同事后才有人继续推进"}</Ui>{icon('arrow-right')}</Ui>;
 }
@@ -107,7 +107,7 @@ function teamGlance() {
   return <Ui as="section" className={"glance"} data-key={"glance"} key={"glance"}><Ui as="header" className={"sec-head"}><Ui as="h2">{isAdmin() ? '团队与组织' : '我的团队'}<Ui as="small">{team.length}{" 人"}</Ui></Ui><Ui as="a" className={"link"} href={"#/team"}>{"看全部 "}{icon('arrow-right')}</Ui></Ui>{"\n    "}<Ui as="div" className={"glance-stats"}>{"\n      "}<Ui as="span"><Ui as="b">{rows.filter(r => r.s.worst === 'ok' || r.s.worst === 'done').length}</Ui>{"人都顺利"}</Ui>{"\n      "}<Ui as="span" className={"t-watch"}><Ui as="b">{count('watch')}</Ui>{"人有稍慢"}</Ui>{"\n      "}<Ui as="span" className={"t-risk"}><Ui as="b">{count('risk')}</Ui>{"人有落后"}</Ui>{"\n      "}<Ui as="span" className={"t-help"}><Ui as="b">{count('help')}</Ui>{"人需要支持"}</Ui>{"\n      "}<Ui as="span" className={"t-quiet"}><Ui as="b">{count('stale')}</Ui>{"人很久没更新"}</Ui>{"\n    "}</Ui>{"\n    "}{care.length ? <Ui as="div" className={"glance-list"}>{joinNodes(care.slice(0, 4).map(({
         p,
         s
-      }) => <Ui as="a" className={"glance-row"} href={`#/p/${p.id}`} data-key={`gl-${p.id}`} key={`gl-${p.id}`}>{avatar(p.id, 'sm')}<Ui as="span" className={"grow"}><Ui as="b">{esc(p.name)}</Ui><Ui as="small">{esc(p.title || p.dept)}</Ui></Ui>{worstChip(s)}</Ui>), '')}</Ui> : <Ui as="p" className={"muted"}>{"团队节奏都不错，去动态里给大家点个赞吧。"}</Ui>}{"\n  "}</Ui>;
+      }) => <Ui as="a" className={"glance-row"} href={`#/p/${p.id}`} data-key={`gl-${p.id}`} key={`gl-${p.id}`}>{avatar(p.id, 'sm')}<Ui as="span" className={"grow"}><Ui as="b">{esc(p.name)}</Ui><Ui as="small">{esc(p.title || p.dept)}</Ui></Ui>{worstChip(s)}</Ui>), '')}</Ui> : <Ui as="p" className={"muted"}>{"所选月份没有需要特别关注的同事。"}</Ui>}{"\n  "}</Ui>;
 }
 function list(key, goals, emptyHtml) {
   if (!goals.length) return emptyHtml;
@@ -117,6 +117,7 @@ function list(key, goals, emptyHtml) {
 }
 export default {
   title: () => '我的',
+  enter() { expanded.clear(); },
   render() {
     const data = lists();
     const me = person(store.me.id);
@@ -125,7 +126,7 @@ export default {
     const careCount = linkedAll.filter(needsCare).length;
     const openAll = linkedAll.filter(g => g.stat && g.stat.status !== 'done');
     const allUpcoming = openAll.length > 0 && openAll.every(g => g.stat.status === 'upcoming');
-    return <>{"\n    "}<Ui as="div" className={"page home"}>{"\n      "}<Ui as="section" className={"hero"} data-key={"hero"} key={"hero"}>{"\n        "}<Ui as="div" className={"hero-text"}>{"\n          "}<Ui as="p" className={"eyebrow"}>{greeting()}{"，"}{esc(first)}</Ui>{"\n          "}<Ui as="h1">{careCount ? `今天有 ${careCount} 件事值得看一眼` : allUpcoming ? '新周期就要开跑了' : '今天节奏不错'}</Ui>{"\n          "}<Ui as="p" className={"lead"}>{summaryLine(data)}</Ui>{"\n          "}{rootChips(data)}{"\n        "}</Ui>{"\n        "}<Ui as="img" className={"hero-ip"} src={"/assets/brand/ip-happy.webp"} alt={""} width={"190"} height={"154"} />{"\n        "}<Ui as="div" className={"ticker"} aria-live={"off"}><Ui as="span" className={"ticker-label"}><Ui as="i" className={"live-dot live"} />{"刚刚"}</Ui><Ui as="div" className={"ticker-track"}>{ticker(1) || <Ui as="span" className={"muted"}>{"等第一条进展出现…"}</Ui>}</Ui><Ui as="a" className={"link"} href={"#/pulse"}>{"全部动态"}</Ui></Ui>{"\n      "}</Ui>{"\n      "}{awayStrip()}{"\n      "}{handoverStrip()}{"\n      "}{cheersLine()}{"\n      "}{onboarding(data)}{"\n      "}{section('我负责的', data.owned.length, list('owned', data.owned, <Ui as="div" className={"soft-empty"}>{icon('target')}<Ui as="span">{"还没有分配给你的目标。负责人把目标拆给你之后，会第一时间出现在这里。"}</Ui></Ui>), {
+    return <>{"\n    "}<Ui as="div" className={"page home"}>{"\n      "}<Ui as="section" className={"hero"} data-key={"hero"} key={"hero"}>{"\n        "}<Ui as="div" className={"hero-text"}>{"\n          "}<Ui as="p" className={"eyebrow"}>{greeting()}{"，"}{esc(first)}</Ui>{"\n          "}<Ui as="h1">{!linkedAll.length ? '所选月份暂无关联目标' : careCount ? `有 ${careCount} 件事值得看一眼` : allUpcoming ? '新周期就要开跑了' : '这个月的目标节奏不错'}</Ui>{"\n          "}<Ui as="p" className={"lead"}>{summaryLine(data)}</Ui>{"\n          "}{rootChips(data)}{"\n        "}</Ui>{"\n        "}<Ui as="img" className={"hero-ip"} src={"/assets/brand/ip-happy.webp"} alt={""} width={"190"} height={"154"} />{"\n        "}<Ui as="div" className={"ticker"} aria-live={"off"}><Ui as="span" className={"ticker-label"}><Ui as="i" className={"live-dot live"} />{"刚刚"}</Ui><Ui as="div" className={"ticker-track"}>{ticker(1) || <Ui as="span" className={"muted"}>{"等第一条进展出现…"}</Ui>}</Ui><Ui as="a" className={"link"} href={"#/pulse"}>{"全部动态"}</Ui></Ui>{"\n      "}</Ui>{"\n      "}{awayStrip()}{"\n      "}{handoverStrip()}{"\n      "}{cheersLine()}{"\n      "}{onboarding(data)}{"\n      "}{section('我负责的', data.owned.length, list('owned', data.owned, <Ui as="div" className={"soft-empty"}>{icon('target')}<Ui as="span">{"所选月份还没有你负责的目标。可以切换月份，或等负责人把这个月的目标拆给你。"}</Ui></Ui>), {
           id: 'owned',
           hint: '按需要关注的程度排序'
         })}{"\n      "}{data.joined.length ? section('我参与的', data.joined.length, list('joined', data.joined, ''), {
@@ -139,8 +140,8 @@ export default {
           compact: true
         }) : ''}{"\n      "}{!data.owned.length && !data.joined.length && !data.personal.length ? emptyState({
           image: 'ip-think',
-          title: '先找到你的第一个目标',
-          text: '去目标地图看看公司在推进什么，找到想出力的目标点“加入协作”；或者直接发起一个自主目标。',
+          title: '所选月份暂无关联目标',
+          text: '可以切换月份查看其他周期，或去目标地图找到这个月想出力的目标，点“加入协作”。',
           action: <Ui as="a" className={"btn primary"} href={"#/map"}>{"打开目标地图"}</Ui>
         }) : ''}{"\n    "}</Ui></>;
   },

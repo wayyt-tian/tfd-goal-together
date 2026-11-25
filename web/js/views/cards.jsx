@@ -1,6 +1,6 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 目标在各处的展示形态：卡片（首页）、拆解行（目标页）、大纲（全部层级）、成员统计。
-import { store, goal as getGoal, person, children, ancestors, isRecent, departmentName } from "../store.js";
+import { store, goal as getGoal, person, ancestors, isRecent, departmentName, periodGoals, goalMatchesMonth, periodChildren } from "../store.js";
 import { esc, icon, num, pct, bar, statusChip, flags, leafSummary, avatar, avatarStack, relTime, shortDate, ring, STATUS, daysSince } from "../ui.jsx";
 const RANK = {
   risk: 0,
@@ -68,7 +68,7 @@ export function goalCard(g, {
   const canSplit = quick && !canRecord && g.perms.child && s.childCount === 0 && g.kind === 'measure' && s.status !== 'done';
   return <Ui as="article" className={`gcard tone-${tone}`} data-key={`gc-${esc(g.id)}`} key={`gc-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n    "}<Ui as="a" className={"cover"} href={`#/g/${esc(g.id)}`} aria-label={`打开「${esc(g.title)}」`} />{"\n    "}{showPath ? <Ui as="div" className={"gc-path"}>{icon(g.scope === 'personal' && !g.parentId ? 'sprout' : 'goal')}<Ui as="span">{pathText(g)}</Ui></Ui> : ''}{"\n    "}<Ui as="div" className={"gc-head"}><Ui as="h3">{esc(g.title)}</Ui>{statusChip(s, {
         small: true
-      })}</Ui>{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}<Ui as="div" className={"gc-foot"}>{"\n      "}{flags(s, {
+      })}</Ui>{!goalMatchesMonth(g) ? <Ui as="p" className={"ctx-note"} data-period-context={""}>{icon('eye')}{"路径上下文：所选月份的目标在这条路径下。"}</Ui> : null}{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}<Ui as="div" className={"gc-foot"}>{"\n      "}{flags(s, {
         compact: true
       })}{"\n      "}{s.childCount ? <Ui as="span" className={"muted"}>{leafSummary(s)}</Ui> : ''}{"\n      "}{showOwner ? <Ui as="span" className={"who"}>{avatar(g.ownerId, 'xs')}{esc(person(g.ownerId).name)}</Ui> : g.memberIds.length ? <Ui as="span" className={"who"}>{avatarStack([g.ownerId, ...g.memberIds], 4)}</Ui> : ''}{"\n      "}<Ui as="span" className={"grow"} />{"\n      "}{!s.childCount && !flags(s) ? updated(g) : ''}{"\n      "}{canRecord ? <Ui as="button" type={"button"} className={"btn soft sm lift"} data-act={"checkin"} data-id={esc(g.id)}>{icon('pencil')}{"记一笔"}</Ui> : ''}{"\n      "}{canSplit ? <Ui as="button" type={"button"} className={"btn ghost sm lift"} data-act={"split"} data-id={esc(g.id)}>{icon('git-fork')}{"拆给成员"}</Ui> : ''}{"\n    "}</Ui>{"\n  "}</Ui>;
 }
@@ -79,7 +79,7 @@ export function childRow(g, parent) {
   const tone = STATUS[s.status]?.tone || 'muted';
   const share = parent && parent.kind === 'measure' && g.kind === 'measure' && g.unit === parent.unit && parent.target > 0 && g.target > 0 ? g.target / parent.target : null;
   const people = [g.ownerId, ...g.memberIds];
-  const sub = joinNodes([`${esc(person(g.ownerId).name)}${g.memberIds.length ? ` 等 ${people.length} 人` : ''}`, s.childCount ? leafSummary(s) : '', share !== null ? `占上级 ${pct(share)}` : parent && g.kind === 'measure' && parent.kind === 'measure' && g.unit !== parent.unit ? '辅助指标' : '', g.scope === 'personal' && !parent ? '自主目标' : ''].filter(Boolean), ' · ');
+  const sub = joinNodes([!goalMatchesMonth(g) ? '路径上下文' : '', `${esc(person(g.ownerId).name)}${g.memberIds.length ? ` 等 ${people.length} 人` : ''}`, s.childCount ? leafSummary(s) : '', share !== null ? `占上级 ${pct(share)}` : parent && g.kind === 'measure' && parent.kind === 'measure' && g.unit !== parent.unit ? '辅助指标' : '', g.scope === 'personal' && !parent ? '自主目标' : ''].filter(Boolean), ' · ');
   return <Ui as="article" className={`crow tone-${tone}`} data-key={`cr-${esc(g.id)}`} key={`cr-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n    "}<Ui as="a" className={"cover"} href={`#/g/${esc(g.id)}`} aria-label={`下探到「${esc(g.title)}」`} />{"\n    "}<Ui as="div" className={"crow-who"}>{avatar(g.ownerId, 'md')}{g.memberIds.length ? <Ui as="em">{"+"}{g.memberIds.length}</Ui> : ''}</Ui>{"\n    "}<Ui as="div" className={"crow-main"}>{"\n      "}<Ui as="div" className={"crow-title"}><Ui as="b">{esc(g.title)}</Ui>{statusChip(s, {
           small: true
         })}{flags(s, {
@@ -96,15 +96,15 @@ export function outline(rootGoal, {
     n: 0
   }
 } = {}) {
-  const kids = children(rootGoal.id);
+  const kids = periodChildren(rootGoal.id);
   return joinNodes(kids.map(g => {
     if (budget.n++ > 400) return '';
     const s = g.stat || {};
     const tone = STATUS[s.status]?.tone || 'muted';
-    const sub = children(g.id);
+    const sub = periodChildren(g.id);
     const row = <Ui as="span" className={"ol-row"} style={{
       "--d": depth
-    }}>{"\n        "}{sub.length ? <Ui as="span" className={"ol-caret"}>{icon('chevron-right')}</Ui> : <Ui as="span" className={"ol-dot"} />}{"\n        "}{avatar(g.ownerId, 'xs')}<Ui as="a" href={`#/g/${esc(g.id)}`} className={"ol-title"}>{esc(g.title)}</Ui>{"\n        "}{s.signal === 'help' && s.status !== 'done' ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}</Ui> : ''}{s.stale ? <Ui as="span" className={"chip tone-quiet sm"} title={"很久没更新"}>{icon('clock')}</Ui> : ''}{"\n        "}<Ui as="span" className={"ol-bar"}>{bar(s, {
+    }}>{"\n        "}{sub.length ? <Ui as="span" className={"ol-caret"}>{icon('chevron-right')}</Ui> : <Ui as="span" className={"ol-dot"} />}{"\n        "}{avatar(g.ownerId, 'xs')}<Ui as="a" href={`#/g/${esc(g.id)}`} className={"ol-title"}>{esc(g.title)}{!goalMatchesMonth(g) ? <Ui as="small" className={"muted"}>{" · 路径上下文"}</Ui> : null}</Ui>{"\n        "}{s.signal === 'help' && s.status !== 'done' ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}</Ui> : ''}{s.stale ? <Ui as="span" className={"chip tone-quiet sm"} title={"很久没更新"}>{icon('clock')}</Ui> : ''}{"\n        "}<Ui as="span" className={"ol-bar"}>{bar(s, {
           size: 'xs'
         })}</Ui><Ui as="span" className={`ol-pct t-${tone}`}>{s.completion === null ? '—' : pct(s.completion)}</Ui><Ui as="i" className={`dot tone-${tone}`} title={STATUS[s.status]?.label || ''} />{"\n      "}</Ui>;
     if (!sub.length) return <Ui as="div" className={"ol-node leaf"} data-key={`ol-${esc(g.id)}`} key={`ol-${esc(g.id)}`} {...flashAttr(g.id)}>{row}</Ui>;
@@ -121,12 +121,12 @@ export function northStar(g) {
   const tone = STATUS[s.status]?.tone || 'muted';
   return <Ui as="article" className={`star tone-${tone}`} data-key={`ns-${esc(g.id)}`} key={`ns-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n    "}<Ui as="a" className={"cover"} href={`#/g/${esc(g.id)}`} aria-label={`下探「${esc(g.title)}」`} />{"\n    "}<Ui as="div" className={"star-top"}>{ring(s, 72)}<Ui as="div" className={"star-title"}><Ui as="h3">{esc(g.title)}</Ui><Ui as="p">{avatar(g.ownerId, 'xs')}{esc(person(g.ownerId).name)}{" 负责 · "}{shortDate(g.startDate)}{"–"}{shortDate(g.endDate)}</Ui></Ui></Ui>{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}<Ui as="div" className={"star-foot"}>{statusChip(s, {
         small: true
-      })}{s.leaf?.help ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{s.leaf.help}{" 需要支持"}</Ui> : ''}{s.leaf?.risk ? <Ui as="span" className={"chip tone-risk sm"}>{icon('triangle-alert')}{s.leaf.risk}{" 项落后"}</Ui> : ''}{"\n      "}<Ui as="span" className={"grow"} /><Ui as="span" className={"muted"}>{s.childCount ? `${s.leaf.total} 项 · ${s.people} 人` : '还没拆解'}</Ui></Ui>{"\n    "}{g.context ? <Ui as="p" className={"ctx-note"}>{icon('eye')}{"你在这条路径上，所以能看到它的全貌"}</Ui> : ''}{"\n  "}</Ui>;
+      })}{s.leaf?.help ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{s.leaf.help}{" 需要支持"}</Ui> : ''}{s.leaf?.risk ? <Ui as="span" className={"chip tone-risk sm"}>{icon('triangle-alert')}{s.leaf.risk}{" 项落后"}</Ui> : ''}{"\n      "}<Ui as="span" className={"grow"} /><Ui as="span" className={"muted"}>{s.childCount ? `${s.leaf.total} 项 · ${s.people} 人` : '还没拆解'}</Ui></Ui>{"\n    "}{!goalMatchesMonth(g) ? <Ui as="p" className={"ctx-note"} data-period-context={""}>{icon('eye')}{"路径上下文：所选月份的目标在这条路径下，数字为整条路径汇总。"}</Ui> : g.context ? <Ui as="p" className={"ctx-note"}>{icon('eye')}{"你在这条路径上，所以能看到它的全貌"}</Ui> : ''}{"\n  "}</Ui>;
 }
 
 // 某个人关联的目标与状态（只基于你能看到的目标）
 export function personSummary(id) {
-  const list = [...store.goals.values()];
+  const list = periodGoals();
   const owned = list.filter(g => g.ownerId === id);
   const joined = list.filter(g => g.memberIds.includes(id) && g.ownerId !== id);
   const linked = [...owned, ...joined];
@@ -161,7 +161,7 @@ export function worstChip(summary) {
     stale: ['tone-quiet', 'clock', `${summary.stale} 项没更新`],
     ok: ['tone-ok', 'sun', '都顺利'],
     done: ['tone-done', 'party-popper', '全部达成'],
-    none: ['tone-muted', 'circle-dot', '暂无目标']
+    none: ['tone-muted', 'circle-dot', '所选月份暂无目标']
   };
   const [tone, ic, label] = map[summary.worst];
   return <Ui as="span" className={`chip ${tone} sm`}>{icon(ic)}{label}</Ui>;

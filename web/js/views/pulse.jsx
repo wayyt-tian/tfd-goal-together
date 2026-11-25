@@ -1,44 +1,45 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 动态：整个组织的“呼吸”。新进展会从顶部滑进来，点赞和回复都在原地完成。
 import { get } from "../api.js";
-import { store, isLead } from "../store.js";
+import { store, isLead, eventMatchesMonth } from "../store.js";
 import { icon } from "../ui.jsx";
 import { grouped } from "./feed.jsx";
 import { assistantCard } from "./insights.jsx";
 const s = {
-  filter: 'all',
-  items: [],
-  next: null,
-  loaded: false,
-  loadingMore: false,
-  timer: null,
-  token: 0
+  filter: 'all', month: null, active: false, items: [], next: null,
+  loaded: false, loadingMore: false, error: '', timer: null, token: 0
 };
+function reset() {
+  s.token++;
+  s.items = [];
+  s.next = null;
+  s.loaded = false;
+  s.loadingMore = false;
+  s.error = '';
+}
 const FILTERS = () => [['all', '全部'], ['mine', '和我有关'], ...(isLead() ? [['team', '我的团队']] : []), ['help', '需要支持'], ['new', '新目标']];
-async function load(ctx, {
-  merge = false
-} = {}) {
+async function load(ctx, { merge = false } = {}) {
   const token = ++s.token;
+  const month = s.month, filter = s.filter;
+  s.loadingMore = false;
   try {
-    const {
-      items,
-      next
-    } = await get(`/api/events?limit=30&filter=${s.filter}`);
-    if (token !== s.token) return;
+    const { items, next } = await get(`/api/events?limit=30&filter=${filter}&month=${encodeURIComponent(month)}`);
+    if (!s.active || token !== s.token || month !== store.month) return;
     if (merge) {
       const known = new Map(s.items.map(e => [e.seq, e]));
       const at = Date.now();
-      const fresh = items.filter(e => !known.has(e.seq)).map(e => ({
-        ...e,
-        fresh: at
-      }));
-      s.items = [...fresh, ...s.items].sort((a, b) => b.seq - a.seq);
+      for (const e of items) known.set(e.seq, { ...e, fresh: known.has(e.seq) ? known.get(e.seq).fresh : at });
+      s.items = [...known.values()].filter(event => eventMatchesMonth(event)).sort((a, b) => b.seq - a.seq);
+      if (!s.loaded) s.next = next;
     } else {
       s.items = items;
       s.next = next;
     }
+    s.error = '';
     s.loaded = true;
-  } catch {
+  } catch (error) {
+    if (!s.active || token !== s.token || month !== store.month) return;
+    s.error = error.message;
     s.loaded = true;
   }
   ctx.refresh();
@@ -46,12 +47,16 @@ async function load(ctx, {
 export default {
   title: () => '动态',
   enter(params, ctx) {
+    s.active = true;
+    s.month = store.month;
     const wanted = params.query?.filter;
     if (wanted && FILTERS().some(([k]) => k === wanted)) s.filter = wanted;
-    s.loaded = s.items.length > 0 && !wanted;
+    reset();
     load(ctx);
   },
   leave() {
+    s.active = false;
+    s.token++;
     clearTimeout(s.timer);
   },
   onStore(kind, params, ctx) {
@@ -64,34 +69,37 @@ export default {
     if (kind === 'load') load(ctx);
   },
   render() {
+    const items = s.items.filter(event => eventMatchesMonth(event));
     return <Ui as="div" className={"page pulse"}>{"\n      "}<Ui as="header" className={"page-head"}><Ui as="div"><Ui as="h1">{"动态"}</Ui><Ui as="p" className={"lead"}>{"大家的进展、新目标和求助会实时出现在这里。点 "}{icon('heart', 'inline')}{" 给同事鼓劲，点“回复”直接说一句。"}</Ui></Ui>{"\n        "}<Ui as="div" className={`live-chip ${store.live}`}><Ui as="i" className={`live-dot ${store.live}`} />{store.live === 'live' ? '实时' : '重连中'}</Ui></Ui>{"\n      "}{assistantCard({
         limit: 5
-      })}{"\n      "}<Ui as="div" className={"chips sticky-chips"}>{joinNodes(FILTERS().map(([k, l]) => <Ui as="button" type={"button"} className={`chip-btn${s.filter === k ? ' on' : ''}`} data-act={"pulse-filter"} data-filter={k}>{l}</Ui>), '')}</Ui>{"\n      "}<Ui as="div" className={"feed"} data-key={`feed-${s.filter}`} key={`feed-${s.filter}`}>{!s.loaded ? <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载动态…"}</Ui> : s.items.length ? grouped(s.items) : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{s.filter === 'help' ? '现在没有人需要支持，真好。' : '这里还没有动态。'}</Ui></Ui>}</Ui>{"\n      "}{s.next ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"pulse-more"} disabled={!!s.loadingMore}>{icon('chevron-down')}{"看更早的动态"}</Ui> : s.loaded && s.items.length ? <Ui as="p" className={"muted center small"}>{"没有更早的动态了"}</Ui> : ''}{"\n    "}</Ui>;
+      })}{"\n      "}<Ui as="div" className={"chips sticky-chips"}>{joinNodes(FILTERS().map(([k, l]) => <Ui as="button" type={"button"} className={`chip-btn${s.filter === k ? ' on' : ''}`} data-act={"pulse-filter"} data-filter={k}>{l}</Ui>), '')}</Ui>{"\n      "}<Ui as="div" className={"feed"} data-key={`feed-${s.month}-${s.filter}`} key={`feed-${s.month}-${s.filter}`}>{!s.loaded ? <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载动态…"}</Ui> : items.length ? grouped(items) : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{s.error ? `动态加载失败：${s.error}` : s.filter === 'help' ? '所选月份的目标暂时没有求助动态。' : '所选月份的目标还没有相关动态，可以切换月份查看。'}</Ui></Ui>}</Ui>{"\n      "}{s.next ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"pulse-more"} disabled={!!s.loadingMore}>{icon('chevron-down')}{"看更早的动态"}</Ui> : s.loaded && items.length ? <Ui as="p" className={"muted center small"}>{"没有更早的动态了"}</Ui> : ''}{"\n    "}</Ui>;
   },
   actions: {
     'pulse-filter': (el, e, ctx) => {
       s.filter = el.dataset.filter;
-      s.loaded = false;
-      s.items = [];
-      s.next = null;
+      reset();
       ctx.refresh();
       load(ctx);
     },
     'pulse-more': async (el, e, ctx) => {
       if (!s.next || s.loadingMore) return;
+      const token = ++s.token, month = s.month, filter = s.filter;
       s.loadingMore = true;
       ctx.refresh();
       try {
-        const {
-          items,
-          next
-        } = await get(`/api/events?limit=30&filter=${s.filter}&before=${s.next}`);
+        const { items, next } = await get(`/api/events?limit=30&filter=${filter}&month=${encodeURIComponent(month)}&before=${encodeURIComponent(s.next)}`);
+        if (!s.active || token !== s.token || month !== store.month) return;
         const known = new Set(s.items.map(x => x.seq));
         s.items = [...s.items, ...items.filter(x => !known.has(x.seq))];
         s.next = next;
+        s.error = '';
+      } catch (error) {
+        if (s.active && token === s.token) s.error = error.message;
       } finally {
-        s.loadingMore = false;
-        ctx.refresh();
+        if (s.active && token === s.token) {
+          s.loadingMore = false;
+          ctx.refresh();
+        }
       }
     }
   }

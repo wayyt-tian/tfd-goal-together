@@ -136,7 +136,7 @@ def build_local(project, commit, config, metadata, temporary):
     print('测试通过，开始本地构建应用镜像。', flush=True)
     with (logs / 'build.log').open('w') as output:
         run(['docker', 'build', *build_args, '--label', LABEL + '=' + OWNER, '--label', 'org.opencontainers.image.revision=' + commit, '-t', image, str(source)], stdout=output)
-    info = inspect_images([image])[0]
+    info = inspect_images([image], platform=os.environ.get('DOCKER_DEFAULT_PLATFORM'))[0]
     # 回滚制品保存在开发机，不能随上传临时目录一起消失。
     image_tar = logs / 'image.tar'
     image_tar.touch(mode=0o600, exist_ok=False)

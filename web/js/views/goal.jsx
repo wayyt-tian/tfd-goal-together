@@ -1,7 +1,7 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 目标页：一页讲清楚“这个目标是什么、谁在做、做到哪了、往下由哪些路径组成”。
 import { get } from "../api.js";
-import { store, goal as getGoal, children, ancestors, person, mutate, isAdmin } from "../store.js";
+import { store, goal as getGoal, children, ancestors, person, mutate, isAdmin, periodChildren, goalMatchesMonth, eventMatchesMonth } from "../store.js";
 import { esc, icon, num, pct, points, bar, ring, statusChip, flags, avatar, avatarStack, period, shortDate, kindLabel, emptyState, toast, busy, relTime, daysSince } from "../ui.jsx";
 import { childRow, outline, byAttention, needsCare, goalCard, lastText, flashAttr } from "./cards.jsx";
 import { grouped } from "./feed.jsx";
@@ -11,6 +11,7 @@ let s = fresh(null);
 function fresh(id) {
   return {
     id,
+    month: store.month,
     detail: null,
     detailError: null,
     events: [],
@@ -25,25 +26,29 @@ function fresh(id) {
   };
 }
 async function loadDetail() {
+  const state = s;
   const id = s.id;
+  const month = s.month;
   try {
-    const detail = await get('/api/goals/' + encodeURIComponent(id));
-    if (s.id === id) {
+    const detail = await get('/api/goals/' + encodeURIComponent(id) + '?month=' + month);
+    if (s === state && store.month === month) {
       s.detail = detail;
       s.detailError = null;
     }
   } catch (error) {
-    if (s.id === id) s.detailError = error;
+    if (s === state && store.month === month) s.detailError = error;
   }
 }
 async function loadEvents() {
+  const state = s;
   const id = s.id;
+  const month = s.month;
   try {
     const {
       items,
       next
-    } = await get(`/api/events?goal=${encodeURIComponent(id)}&subtree=1&limit=20`);
-    if (s.id !== id) return;
+    } = await get(`/api/events?goal=${encodeURIComponent(id)}&subtree=1&limit=20&month=${month}`);
+    if (s !== state || store.month !== month) return;
     const known = new Map(s.events.map(e => [e.seq, e]));
     const merged = new Map(known);
     const freshAt = Date.now();
@@ -54,11 +59,11 @@ async function loadEvents() {
       ...e,
       fresh: s.eventsLoaded ? freshAt : 0
     });
-    s.events = [...merged.values()].sort((a, b) => b.seq - a.seq);
+    s.events = [...merged.values()].filter(event => eventMatchesMonth(event)).sort((a, b) => b.seq - a.seq);
     if (!s.eventsLoaded) s.next = next;
     s.eventsLoaded = true;
   } catch {
-    s.eventsLoaded = true;
+    if (s === state && store.month === month) s.eventsLoaded = true;
   }
 }
 function refreshSoon(ctx) {
@@ -100,10 +105,11 @@ function actionBar(g) {
 }
 function pathTab(g) {
   const st = g.stat;
-  const kids = children(g.id);
+  const kids = periodChildren(g.id);
   const hidden = g.hiddenChildren || 0;
   const gapHint = g.kind === 'measure' && g.target > 0 && kids.length ? st.gap > 1e-6 ? <Ui as="div" className={"gap-hint"}>{icon('git-fork')}<Ui as="span">{"已分到下一层 "}<Ui as="b">{num(st.assigned)}</Ui>{" / "}{num(g.target)}{" "}{esc(g.unit)}{"，还有 "}<Ui as="b">{num(st.gap)}</Ui>{" "}{esc(g.unit)}{" 没有落到具体路径上。"}</Ui>{g.perms.child && (g.ownerId === store.me.id || g.perms.core) ? <Ui as="button" type={"button"} className={"btn soft sm"} data-act={"split"} data-id={esc(g.id)}>{"拆给成员"}</Ui> : ''}</Ui> : st.gap < -1e-6 ? <Ui as="div" className={"gap-hint over"}>{icon('rocket')}<Ui as="span">{"下一层合计 "}{num(st.assigned)}{" "}{esc(g.unit)}{"，比目标多了 "}{num(-st.gap)}{"，相当于给团队留了冲刺空间。"}</Ui></Ui> : '' : '';
   if (!kids.length) {
+    if (children(g.id).length) return <Ui as="div" className="soft-empty">{icon('calendar')}<Ui as="span">所选月份没有拆解路径，可以切换月份查看。</Ui></Ui>;
     return <>{hidden ? <Ui as="p" className={"scope-note"}>{icon('eye-off')}{"下面有 "}{hidden}{" 项属于其他团队，你看不到细节，但它们的进展已计入上面的总数。"}</Ui> : ''}{"\n      "}<Ui as="div" className={"leaf-empty"}>{icon('corner-down-right')}<Ui as="div"><Ui as="b">{hidden ? '你能看到的拆解就到这里了' : '这是一条末端路径'}</Ui><Ui as="p">{g.perms.checkin ? '进展直接记在这里就好。' : '进展由负责人和协作者记录。'}{g.perms.child ? '如果它需要多人或多步完成，也可以继续往下拆。' : ''}</Ui>{"\n      "}{g.perms.child ? <Ui as="div" className={"row-btns"}>{g.ownerId === store.me.id || g.perms.core ? <Ui as="button" type={"button"} className={"btn soft sm"} data-act={"split"} data-id={esc(g.id)}>{icon('users')}{"拆给成员"}</Ui> : ''}<Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"new-goal"} data-parent={esc(g.id)}>{icon('route')}{"添加关键路径"}</Ui></Ui> : ''}</Ui></Ui>{"\n      "}{feedList(g, {
         limit: 6,
         title: '最近的进展'
@@ -116,7 +122,7 @@ function pathTab(g) {
 }
 function alignedBlock() {
   const ids = s.detail?.aligned || [];
-  const list = ids.map(getGoal).filter(Boolean);
+  const list = ids.map(getGoal).filter(g => g && goalMatchesMonth(g));
   if (!list.length) return '';
   return <Ui as="div" className={"aligned"}><Ui as="h3">{icon('sprout')}{"挂靠在这里的自主目标"}<Ui as="small">{list.length}</Ui></Ui><Ui as="p" className={"muted small"}>{"大家自己发起、为这个目标出力的事，不计入上面的数字。"}</Ui><Ui as="div" className={"grid"}>{joinNodes(list.map(x => goalCard(x, {
         showPath: false,
@@ -145,7 +151,8 @@ function feedList(g, {
   title = ''
 } = {}) {
   if (!s.eventsLoaded) return <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载动态…"}</Ui>;
-  const list = limit ? s.events.slice(0, limit) : s.events;
+  const scoped = s.events.filter(event => eventMatchesMonth(event));
+  const list = limit ? scoped.slice(0, limit) : scoped;
   return <>{title ? <Ui as="h3" className={"sub-title"}>{title}</Ui> : ''}{list.length ? grouped(list, {
       showPath: false
     }) : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{"还没有动态。第一条进展记下来，大家就能看到。"}</Ui></Ui>}{"\n    "}{!limit && s.next ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"more-events"} disabled={!!s.loadingMore}>{icon('chevron-down')}{"看更早的动态"}</Ui> : ''}</>;
@@ -156,7 +163,7 @@ function feedTab(g) {
 export default {
   title: params => getGoal(params.id)?.title || '目标',
   enter(params, ctx) {
-    if (s.id !== params.id) {
+    if (s.id !== params.id || s.month !== store.month) {
       clearTimeout(s.timer);
       s = fresh(params.id);
     }
@@ -165,6 +172,7 @@ export default {
   },
   leave() {
     clearTimeout(s.timer);
+    s = fresh(null);
   },
   onStore(kind, params, ctx) {
     if (kind === 'load') return refreshSoon(ctx);
@@ -209,18 +217,20 @@ export default {
     },
     'more-events': async (el, e, ctx) => {
       if (!s.next || s.loadingMore) return;
+      const state = s;
       s.loadingMore = true;
       ctx.refresh();
       try {
         const {
           items,
           next
-        } = await get(`/api/events?goal=${encodeURIComponent(s.id)}&subtree=1&limit=20&before=${s.next}`);
+        } = await get(`/api/events?goal=${encodeURIComponent(state.id)}&subtree=1&limit=20&before=${state.next}&month=${state.month}`);
+        if (s !== state || store.month !== state.month) return;
         const known = new Set(s.events.map(x => x.seq));
         s.events = [...s.events, ...items.filter(x => !known.has(x.seq))];
         s.next = next;
       } finally {
-        s.loadingMore = false;
+        state.loadingMore = false;
         ctx.refresh();
       }
     },

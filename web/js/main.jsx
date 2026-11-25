@@ -3,7 +3,9 @@ import { setActionDispatcher } from "./react-runtime.jsx";
 // 入口：启动 → 判断登录 → 外壳 + 路由 → 实时连接。页面渲染为字符串，再用轻量对比只改变化的部分，
 // 这样实时数据进来时，进度条会平滑地“长”过去，输入框和展开状态也不会被打断。
 import { get, post, setCsrf, connectLive } from "./api.js";
-import { store, subscribe, load, sync, setLive, setOnline, setCheer, person, goal as getGoal, isAdmin, isLead, isMine, isMember, teamSet, canManageSettings } from "./store.js";
+import { store, subscribe, load, sync, setLive, setOnline, setCheer, person, goal as getGoal, isAdmin, isLead, isMine, isMember, teamSet, canManageSettings, periodTreeIds } from "./store.js";
+import { validMonth, shiftMonth } from './period.js';
+import { monthFilter } from './month-filter.jsx';
 import { esc, icon, avatar, toast, celebrate, $, sheet } from "./ui.jsx";
 import { openNewGoal, openCheckin, openSplit, openEdit, toggleJoin, reopen, cheer, voidCheckin } from "./forms.jsx";
 import { leaveMode } from "./modes.jsx";
@@ -109,9 +111,32 @@ const ctx = {
   navigate,
   morph
 };
+const MONTH_VIEWS = new Set(['home', 'map', 'team', 'person', 'pulse', 'records', 'goal']);
+function monthHash(hash, month) {
+  const [path, query = ''] = hash.split('?');
+  const params = new URLSearchParams(query);
+  params.set('month', month);
+  return path + '?' + params.toString();
+}
+function changeMonth(month) {
+  if (!validMonth(month) || month === store.month) return;
+  navigate(monthHash(current.name === 'goal' ? '#/map' : location.hash || '#/', month));
+}
 async function route() {
   const ticket = ++routeTicket;
   const next = parseRoute();
+  const previousMonth = store.month;
+  if (MONTH_VIEWS.has(next.name)) {
+    const requested = next.params.query.month;
+    if (validMonth(requested)) store.month = requested;
+    else if (next.name === 'goal' && !requested) {
+      const g = getGoal(next.params.id);
+      if (g && !periodTreeIds().has(g.id)) store.month = g.startDate.slice(0, 7);
+    }
+    next.params.query.month = store.month;
+    const normalized = monthHash(location.hash || '#/', store.month);
+    if (location.hash !== normalized) history.replaceState(null, '', normalized);
+  }
   if (!VIEWS[next.name]) {
     try { VIEWS[next.name] = (await lazyViews[next.name]()).default; }
     catch { toast('页面加载失败，请刷新后重试。', 'error'); return; }
@@ -122,6 +147,7 @@ async function route() {
   const sameScreen = next.name === current.name && next.params.id === current.params.id;
   if (current.name && VIEWS[current.name].leave) VIEWS[current.name].leave();
   current = next;
+  if (previousMonth !== store.month) feedSeed().then(() => schedulePaint());
   if (next.name === 'pulse') {
     pulseBadge = 0;
   }
@@ -144,7 +170,7 @@ function roleLabel() {
 }
 function shellHtml() {
   const me = person(store.me.id);
-  return <>{"\n  "}<Ui as="header" className={"topbar"}><Ui as="div" className={"topbar-inner"}>{"\n    "}<Ui as="a" className={"brand"} href={"#/"} aria-label={"锅气家族 · 回到我的"}><Ui as="img" src={"/assets/brand/guoqi-logo-sm.webp"} alt={"锅气家族"} width={"126"} height={"32"} /><Ui as="span" className={"brand-sub"}>{"目标共创台"}</Ui></Ui>{"\n    "}<Ui as="nav" className={"nav"} aria-label={"主导航"} data-nav={""} />{"\n    "}<Ui as="div" className={"top-tools"}>{"\n      "}<Ui as="a" className={"live"} href={"#/pulse"} data-live={""} title={"新进展会自动出现，不用刷新"} />{"\n      "}<Ui as="button" type={"button"} className={"btn primary sm new-btn"} data-act={"new-goal"}>{icon('plus')}<Ui as="span">{"新建"}</Ui></Ui>{"\n      "}<Ui as="details" className={"menu me-menu"} data-keep={""}>{"\n        "}<Ui as="summary" aria-label={"我的账号"}>{avatar(store.me.id, 'md')}</Ui>{"\n        "}<Ui as="div" className={"menu-pop"}>{"\n          "}<Ui as="div" className={"menu-head"}>{avatar(store.me.id, 'lg')}<Ui as="div"><Ui as="b">{esc(me.name)}</Ui><Ui as="small">{esc(me.title || me.dept)}{" · "}{roleLabel()}</Ui></Ui></Ui>{"\n          "}<Ui as="a" href={`#/p/${store.me.id}`}>{icon('user-round')}{"我的主页"}</Ui>{"\n          "}<Ui as="a" href={"#/account"}>{icon('lock')}{"账户设置"}</Ui><Ui as="a" href={"#/me/records"}>{icon('history')}{"我记过的进展"}</Ui>{"\n          "}{canManageSettings() ? <Ui as="a" href={"#/admin"}>{icon('settings')}{"设置与成员"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"help"}>{icon('lightbulb')}{"怎么用"}</Ui>{"\n          "}{store.availableModes?.length>1 ? <Ui as="button" type={"button"} data-act={"switch-mode"}>{icon('refresh-cw')}{store.demo?'切换到正式使用':'体验演示'}</Ui>:null}{store.demo ? <Ui as="button" type={"button"} data-act={"switch-persona"}>{icon('refresh-cw')}{"换一个演示身份"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"logout"}>{icon('log-out')}{"退出登录"}</Ui>{"\n        "}</Ui>{"\n      "}</Ui>{"\n    "}</Ui>{"\n  "}</Ui></Ui>{"\n  "}{store.demo ? <Ui as="div" className={"demo-ribbon"}>{icon('sparkles')}{"演示模式：人物和数字都是虚构的"}{store.demoLive ? '，系统会模拟同事实时更新' : ''}{" "}<Ui as="button" type={"button"} className={"link"} data-act={"switch-persona"}>{"换个身份看看"}</Ui></Ui> : ''}{"\n  "}<Ui as="main" id={"main"} tabIndex={"-1"} />{"\n  "}<Ui as="nav" className={"tabbar"} aria-label={"底部导航"} data-tabbar={""} />{"\n  "}<Ui as="button" type={"button"} className={"fab"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}</Ui></>;
+  return <>{"\n  "}<Ui as="header" className={"topbar"}><Ui as="div" className={"topbar-inner"}>{"\n    "}<Ui as="a" className={"brand"} href={"#/"} aria-label={"锅气家族 · 回到我的"}><Ui as="img" src={"/assets/brand/guoqi-logo-sm.webp"} alt={"锅气家族"} width={"126"} height={"32"} /><Ui as="span" className={"brand-sub"}>{"目标共创台"}</Ui></Ui>{"\n    "}<Ui as="nav" className={"nav"} aria-label={"主导航"} data-nav={""} />{"\n    "}<Ui as="div" className={"top-tools"}>{"\n      "}<Ui as="a" className={"live"} href={"#/pulse"} data-live={""} title={"新进展会自动出现，不用刷新"} />{"\n      "}<Ui as="button" type={"button"} className={"btn primary sm new-btn"} data-act={"new-goal"}>{icon('plus')}<Ui as="span">{"新建"}</Ui></Ui>{"\n      "}<Ui as="details" className={"menu me-menu"} data-keep={""}>{"\n        "}<Ui as="summary" aria-label={"我的账号"}>{avatar(store.me.id, 'md')}</Ui>{"\n        "}<Ui as="div" className={"menu-pop"}>{"\n          "}<Ui as="div" className={"menu-head"}>{avatar(store.me.id, 'lg')}<Ui as="div"><Ui as="b">{esc(me.name)}</Ui><Ui as="small">{esc(me.title || me.dept)}{" · "}{roleLabel()}</Ui></Ui></Ui>{"\n          "}<Ui as="a" href={`#/p/${store.me.id}`}>{icon('user-round')}{"我的主页"}</Ui>{"\n          "}<Ui as="a" href={"#/account"}>{icon('lock')}{"账户设置"}</Ui><Ui as="a" href={"#/me/records"}>{icon('history')}{"我记过的进展"}</Ui>{"\n          "}{canManageSettings() ? <Ui as="a" href={"#/admin"}>{icon('settings')}{"设置与成员"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"help"}>{icon('lightbulb')}{"怎么用"}</Ui>{"\n          "}{store.availableModes?.length>1 ? <Ui as="button" type={"button"} data-act={"switch-mode"}>{icon('refresh-cw')}{store.demo?'切换到正式使用':'体验演示'}</Ui>:null}{store.demo ? <Ui as="button" type={"button"} data-act={"switch-persona"}>{icon('refresh-cw')}{"换一个演示身份"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"logout"}>{icon('log-out')}{"退出登录"}</Ui>{"\n        "}</Ui>{"\n      "}</Ui>{"\n    "}</Ui>{"\n  "}</Ui></Ui>{"\n  "}{store.demo ? <Ui as="div" className={"demo-ribbon"}>{icon('sparkles')}{"演示模式：人物和数字都是虚构的"}{store.demoLive ? '，系统会模拟同事实时更新' : ''}{" "}<Ui as="button" type={"button"} className={"link"} data-act={"switch-persona"}>{"换个身份看看"}</Ui></Ui> : ''}{"\n  "}<Ui as="div" className="month-filter-wrap" data-period="" hidden={true} /><Ui as="main" id={"main"} tabIndex={"-1"} />{"\n  "}<Ui as="nav" className={"tabbar"} aria-label={"底部导航"} data-tabbar={""} />{"\n  "}<Ui as="button" type={"button"} className={"fab"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}</Ui></>;
 }
 function navHtml(mobile) {
   return [joinNodes(NAV().map(([name, href, ic, label]) => {
@@ -160,6 +186,10 @@ function paintChrome() {
   if (nav) morph(nav, navHtml(false));
   if (tab) morph(tab, navHtml(true));
   if (live) morph(live, <><Ui as="i" className={`live-dot ${store.live}`} /><Ui as="span">{liveText()}</Ui></>);
+  const period = $('[data-period]');
+  if (!period) return;
+  period.hidden = !MONTH_VIEWS.has(current.name);
+  if (!period.hidden) morph(period, monthFilter({ detail: current.name === 'goal' }));
 }
 function schedulePaint() {
   if (paintQueued) return;
@@ -249,6 +279,12 @@ subscribe(kind => {
 
 // ---------- 全局操作（data-act） ----------
 const ACTIONS = {
+  'month-select': el => {
+    if (validMonth(el.value)) changeMonth(el.value);
+    else el.value = store.month;
+  },
+  'month-shift': el => changeMonth(shiftMonth(store.month, Number(el.dataset.offset))),
+  'month-current': () => changeMonth(store.today.slice(0, 7)),
   'new-goal': el => {
     const parentId = el.dataset.parent || (current.name === 'goal' && getGoal(current.params.id)?.perms.child && el.classList.contains('fab') ? current.params.id : null);
     openNewGoal({

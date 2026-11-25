@@ -1,6 +1,7 @@
 import { Ui, joinNodes, renderInto } from "./react-runtime.jsx";
 // 所有“动手”的操作单。原则：先问最少的问题，其余收在“更多设置”里；能推断的都替用户填好。
-import { store, goal as getGoal, person, children, ancestors, mutate, isAdmin, teamSet, departmentName, setCheer } from "./store.js";
+import { store, goal as getGoal, person, children, ancestors, mutate, isAdmin, teamSet, departmentName, setCheer, goalMatchesMonth, periodGoals } from "./store.js";
+import { monthBounds, shiftMonth } from './period.js';
 import { post } from "./api.js";
 import { esc, icon, sheet, toast, busy, fieldError, num, plainUnit, pct, avatar, statusChip, celebrate, confirmSheet, $, $$ } from "./ui.jsx";
 
@@ -17,12 +18,17 @@ function ranges() {
   monday.setDate(d - (today.getDay() + 6) % 7);
   const sunday = new Date(monday);
   sunday.setDate(monday.getDate() + 6);
-  const q = Math.floor((m - 1) / 3);
+  const [periodYear, periodMonth] = store.month.split('-').map(Number);
+  const q = Math.floor((periodMonth - 1) / 3);
+  const month = monthBounds(store.month);
+  const nextMonth = shiftMonth(store.month, 1);
+  const next = nextMonth && monthBounds(nextMonth);
+  const current = store.month === store.today.slice(0, 7);
   return {
     week: ['本周', ymd(monday), ymd(sunday)],
-    month: ['本月', ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))],
-    next: ['下个月', ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))],
-    quarter: ['本季度', ymd(new Date(y, q * 3, 1)), ymd(new Date(y, q * 3 + 3, 0))]
+    month: [current ? '本月' : '所选月份', ...month],
+    ...(next ? { next: [current ? '下个月' : '所选月的下月', ...next] } : {}),
+    quarter: [current ? '本季度' : '所在季度', `${String(periodYear).padStart(4, '0')}-${String(q * 3 + 1).padStart(2, '0')}-01`, monthBounds(`${String(periodYear).padStart(4, '0')}-${String(q * 3 + 3).padStart(2, '0')}`)[1]]
   };
 }
 function personPill(id, {
@@ -113,7 +119,7 @@ export function pickPeople({
 export function pickGoal({
   title = '放在哪个目标下面？',
   test = g => g.perms.child,
-  hint = '只列出你可以继续往下拆的目标'
+  hint = '只列出所选月份内你可以继续往下拆的目标'
 } = {}) {
   return new Promise(resolve => {
     let result = null;
@@ -130,8 +136,8 @@ export function pickGoal({
     const render = q => {
       const list = rows.filter(({
         g
-      }) => test(g) && (!q || g.title.includes(q) || person(g.ownerId).name.includes(q)));
-      if (!list.length) return <Ui as="p" className={"muted center pad"}>{"没有可选的目标。"}</Ui>;
+      }) => goalMatchesMonth(g) && test(g) && (!q || g.title.includes(q) || person(g.ownerId).name.includes(q)));
+      if (!list.length) return <Ui as="p" className={"muted center pad"}>{"所选月份没有可选目标，可以返回页面切换月份。"}</Ui>;
       return joinNodes(list.map(({
         g,
         depth
@@ -171,7 +177,7 @@ export function openNewGoal({
   const r = ranges();
   const parent = parentId ? getGoal(parentId) : null;
   const state = {
-    where: parent ? 'child' : scope === 'company' && isAdmin() ? 'company' : scope === 'personal' ? 'personal' : store.goals.size && [...store.goals.values()].some(g => g.perms.child) ? 'child' : 'personal',
+    where: parent ? 'child' : scope === 'company' && isAdmin() ? 'company' : scope === 'personal' ? 'personal' : periodGoals().some(g => g.perms.child) ? 'child' : 'personal',
     parentId: parent?.id || null,
     kind: kind || (parent?.kind === 'action' ? 'action' : 'measure'),
     ownerId: store.me.id,

@@ -41,10 +41,15 @@ def write_json(path, value):
     temporary.replace(path)
 
 
-def inspect_images(references):
+def inspect_images(references, platform=None):
     """只读取镜像身份与标签，不收集镜像中的完整环境。"""
     output = run(['docker', 'image', 'inspect', '--format', IMAGE_FIELDS, *references])
-    return [json.loads(line) for line in output.splitlines() if line.strip()]
+    images = [json.loads(line) for line in output.splitlines() if line.strip()]
+    # Docker 29 的本地多平台索引可能只返回 manifest 身份；服务器旧 Docker 仍走原命令。
+    if platform and any(not image.get('Os') or not image.get('Architecture') for image in images):
+        output = run(['docker', 'image', 'inspect', '--platform', platform, '--format', IMAGE_FIELDS, *references])
+        images = [json.loads(line) for line in output.splitlines() if line.strip()]
+    return images
 
 
 def owned_root(root, create=False):

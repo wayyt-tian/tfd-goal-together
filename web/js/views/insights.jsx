@@ -1,9 +1,9 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 锅气小助手：不打分、不排名，只用几条简单规则把“现在最值得看一眼的事”说成人话。
-import { store, person, children, isAdmin, isLead, teamSet } from "../store.js";
+import { store, person, children, isAdmin, isLead, teamSet, periodGoals, goalMatchesMonth, eventMatchesMonth } from "../store.js";
 import { esc, num, pct, daysSince, shortDate } from "../ui.jsx";
 function scopeGoals() {
-  const all = [...store.goals.values()];
+  const all = periodGoals();
   if (isAdmin()) return {
     list: all,
     who: '公司'
@@ -37,7 +37,7 @@ export function insights({
   const out = [];
 
   // 1. 节奏总览
-  const roots = [...store.goals.values()].filter(g => !g.parentId && g.scope === 'company' && g.stat);
+  const roots = periodGoals().filter(g => !g.parentId && g.scope === 'company' && g.stat);
   if ((isAdmin() || isLead()) && roots.length) {
     const running = roots.filter(r => r.stat.status !== 'upcoming');
     const c = st => roots.filter(r => r.stat.status === st).length;
@@ -88,7 +88,7 @@ export function insights({
   const behind = active.filter(g => g.stat.deviation !== null && g.stat.status === 'risk').sort((a, b) => a.stat.deviation - b.stat.deviation);
   if (behind.length) {
     const g = behind.find(x => x.stat.childCount) || behind[0];
-    const worstKid = children(g.id).filter(c => c.stat && c.stat.deviation !== null).sort((a, b) => a.stat.deviation - b.stat.deviation)[0];
+    const worstKid = children(g.id).filter(c => goalMatchesMonth(c) && c.stat && c.stat.deviation !== null).sort((a, b) => a.stat.deviation - b.stat.deviation)[0];
     out.push({
       tone: 'risk',
       icon: 'triangle-alert',
@@ -134,7 +134,7 @@ export function insights({
     cta: '看看'
   });
   // 8. 新想法
-  const week = store.feed.filter(e => e.type === 'goal.created' && daysSince(e.at.slice(0, 10)) <= 6);
+  const week = store.feed.filter(e => eventMatchesMonth(e) && e.type === 'goal.created' && daysSince(e.at.slice(0, 10)) <= 6);
   if (week.length) {
     const personal = week.filter(e => e.data?.scope === 'personal').length;
     out.push({
@@ -148,7 +148,7 @@ export function insights({
   if (!out.length) out.push({
     tone: 'ok',
     icon: 'sun',
-    text: '一切平稳。想到新的增长点子，随时点“新建”。'
+    text: list.length ? '所选月份没有需要特别关注的事。想到新的增长点子，随时点“新建”。' : '所选月份还没有相关目标。可以切换月份查看，或新建这个月的目标。'
   });
   return out.slice(0, limit);
 }
