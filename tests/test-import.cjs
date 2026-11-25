@@ -49,7 +49,9 @@ const ROWS = [
     return { status: result.status, json, stderr, stdout: result.stdout };
   };
   const s = await startServer({ dataDir, env: { GUOQI_TODAY: '2026-11-24' } });
-  const { call } = s;
+  // 本套件会同步执行 CLI，期间客户端事件循环无法处理服务端的空闲连接关闭。
+  // 每次请求独立连接，避免较慢的仿真环境复用已超时的连接；不重试写请求。
+  const call = (who, method, url, body, extra = {}) => s.call(who, method, url, body, { Connection: 'close', ...extra });
   const ids = {};
   const users = async () => ok(await call('owner', 'GET', '/api/admin/users')).users;
   const byName = (list, name) => list.find(user => user.name === name);
