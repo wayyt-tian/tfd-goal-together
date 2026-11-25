@@ -196,17 +196,18 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(metadata['image_archive_sha256'], hashlib.sha256(saved.read_bytes()).hexdigest())
             self.assertEqual(json.loads((saved.parent / 'source.json').read_text()), metadata)
 
-    def test_local_go_options_reach_build_and_verification_only_when_configured(self):
-        for configured in [False, True]:
-            with self.subTest(configured=configured), tempfile.TemporaryDirectory() as temporary:
+    def test_local_build_options_reach_build_and_verification_only_when_configured(self):
+        cases = [({}, []),
+                 ({'GOAL_RELEASE_GODEBUG': 'asyncpreemptoff=1', 'GOAL_RELEASE_GOMAXPROCS': '1'}, ['--build-arg', 'GODEBUG=asyncpreemptoff=1', '--build-arg', 'GOMAXPROCS=1']),
+                 ({'GOAL_RELEASE_BUILD_PLATFORM': 'linux/arm64'}, ['--build-arg', 'BUILDPLATFORM=linux/arm64'])]
+        for environment, expected in cases:
+            with self.subTest(configuration=list(environment)), tempfile.TemporaryDirectory() as temporary:
                 project = Path(temporary)
                 subprocess.run(['git', 'init', '-q', str(project)], check=True)
                 (project / 'fixture.txt').write_text('committed')
                 subprocess.run(['git', '-C', str(project), 'add', '.'], check=True)
                 subprocess.run(['git', '-C', str(project), '-c', 'user.name=测试', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture'], check=True)
                 commit = release.git(project, 'rev-parse', 'HEAD').decode().strip()
-                environment = {'GOAL_RELEASE_GODEBUG': 'asyncpreemptoff=1', 'GOAL_RELEASE_GOMAXPROCS': '1'} if configured else {}
-                expected = ['--build-arg', 'GODEBUG=asyncpreemptoff=1', '--build-arg', 'GOMAXPROCS=1'] if configured else []
                 config = dict(CONFIG)
                 config.pop('alpine_mirror', None)
                 def fake_run(args, **kwargs):
@@ -220,8 +221,50 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(verify.call_args.args[3], expected)
                 build = next(call.args[0] for call in commands.call_args_list if call.args[0][1] == 'build')
                 self.assertEqual(build[2:2 + len(expected)], expected)
-                if not configured:
+                if not expected:
                     self.assertNotIn('--build-arg', build)
+
+    def test_native_build_platform_reaches_verification_image_without_changing_test_architecture(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            build_args = ['--build-arg', 'BUILDPLATFORM=linux/arm64']
+            with patch.dict(server.os.environ, {}, clear=True), patch.object(server, 'run', return_value='') as commands, patch.object(server.subprocess, 'run', return_value=Mock(returncode=0)):
+                server.verify_source(root, 'fixture', root / 'verification.log', build_args)
+            self.assertEqual(commands.call_args_list[0].args[0][2:4], build_args)
+            for call in commands.call_args_list:
+                if call.args[0][1] == 'run':
+                    self.assertNotIn('--platform', call.args[0])
+                    self.assertNotIn('BUILDPLATFORM', call.args[0])
+
+    def test_native_esbuild_is_lockfile_matched_and_absent_from_production_runtime(self):
+        dockerfile = (ROOT / 'Dockerfile').read_text()
+        prefix, build, runtime = dockerfile.split('FROM ', 2)
+        self.assertIn('ARG BUILDPLATFORM=linux/amd64', prefix)
+        self.assertIn('ARG TARGETPLATFORM=linux/amd64', prefix)
+        self.assertTrue(build.startswith('--platform=$BUILDPLATFORM node:24-alpine AS build'))
+        self.assertTrue(runtime.startswith('--platform=$TARGETPLATFORM node:24-alpine'))
+        verify = (server.ASSETS / 'verify.Dockerfile').read_text()
+        _, tools, validation = verify.split('FROM ', 2)
+        self.assertTrue(tools.startswith('--platform=$BUILDPLATFORM node:24-alpine AS build-tools'))
+        self.assertIn('COPY package.json package-lock.json ./', tools)
+        self.assertIn('RUN npm ci', tools)
+        self.assertIn('node_modules/@esbuild/linux-$(node -p process.arch)/bin/esbuild', tools)
+        self.assertTrue(validation.startswith('--platform=$TARGETPLATFORM node:24-alpine'))
+        self.assertIn('RUN npm ci', validation)
+        self.assertIn('COPY --from=build-tools /native-esbuild /usr/local/libexec/esbuild', validation)
+        self.assertIn('ENV ESBUILD_BINARY_PATH=/usr/local/libexec/esbuild', validation)
+        self.assertIn('CMD ["npm", "test"]', validation)
+        for marker in ['ESBUILD_BINARY_PATH', 'native-esbuild', '/usr/local/libexec/esbuild']:
+            self.assertNotIn(marker, runtime)
+
+    def test_native_build_platform_accepts_only_supported_linux_architectures(self):
+        for value in [None, '', 'linux/amd64', 'linux/arm64']:
+            with self.subTest(value=value), patch.dict(server.os.environ, {} if value is None else {'GOAL_RELEASE_BUILD_PLATFORM': value}, clear=True):
+                self.assertEqual(server.local_build_platform(), value or None)
+        for value in ['darwin/arm64', 'linux/x64', 'linux/arm64\ninvalid', 'linux/arm64/v8']:
+            with self.subTest(value=value), patch.dict(server.os.environ, {'GOAL_RELEASE_BUILD_PLATFORM': value}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, 'GOAL_RELEASE_BUILD_PLATFORM'):
+                    server.local_build_platform()
 
     def test_local_go_options_only_enter_the_isolated_test_container(self):
         for configured in [False, True]:
@@ -241,7 +284,7 @@ class ReleaseTests(unittest.TestCase):
                     self.assertNotIn(name, postgres.args[0])
 
     def test_go_options_do_not_persist_in_application_runtime(self):
-        build, runtime = (ROOT / 'Dockerfile').read_text().split('\nFROM ', 1)
+        _, build, runtime = (ROOT / 'Dockerfile').read_text().split('FROM ', 2)
         for name in ['GODEBUG', 'GOMAXPROCS']:
             self.assertIn('ARG ' + name, build)
             self.assertLess(build.index('RUN npm ci'), build.index('ARG ' + name))

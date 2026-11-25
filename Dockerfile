@@ -1,4 +1,6 @@
-FROM node:24-alpine AS build
+ARG BUILDPLATFORM=linux/amd64
+ARG TARGETPLATFORM=linux/amd64
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -8,7 +10,7 @@ ARG GODEBUG
 ARG GOMAXPROCS
 RUN npm run build
 
-FROM node:24-alpine
+FROM --platform=$TARGETPLATFORM node:24-alpine
 ARG ALPINE_MIRROR=https://dl-cdn.alpinelinux.org/alpine
 RUN sed -i "s|https://dl-cdn.alpinelinux.org/alpine|${ALPINE_MIRROR}|g" /etc/apk/repositories \
     && apk add --no-cache postgresql16-client python3

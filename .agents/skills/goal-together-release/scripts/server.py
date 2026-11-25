@@ -113,6 +113,13 @@ def initialize(root, config, source):
         shutil.copy2(source / 'infra/postgres/init.sql', root / 'postgres-init.sql')
 
 
+def local_build_platform():
+    value = os.environ.get('GOAL_RELEASE_BUILD_PLATFORM')
+    if value and value not in ['linux/amd64', 'linux/arm64']:
+        raise RuntimeError('本机构建参数 GOAL_RELEASE_BUILD_PLATFORM 格式无效。')
+    return value or None
+
+
 def local_go_environment():
     """仅供本机仿真构建和隔离测试使用，不写入正式应用环境。"""
     values = {}
