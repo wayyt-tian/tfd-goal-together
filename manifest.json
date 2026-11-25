@@ -209,8 +209,8 @@
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
-      "bytes": 6249,
-      "sha256": "46911138396fb2758c4aa7494fa49600a631bb9e149dcbdecf1833458ee892f4"
+      "bytes": 6510,
+      "sha256": "b4ce43ca127ffb6f428940bb0cb71238f51a8feeb27b9c9b87ef65203e2e5a97"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -754,8 +754,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1480,
-      "sha256": "1a4a05294b39e8113b0ef242c455e1d61bfbbe3e758dd3370df5a70f18fbf1bc"
+      "bytes": 1517,
+      "sha256": "5fb7082a43c79c68492debbd79c435f05e7de7ca59148ade4aac1053714b23b7"
     },
     {
       "path": "scripts/import-contacts.cjs",
@@ -881,6 +881,11 @@
       "path": "tests/browser/formal.cjs",
       "bytes": 9935,
       "sha256": "79f6bb1a5b702a6e632b43fed8c0750d46fc73325780000b34ecc550a851ba76"
+    },
+    {
+      "path": "tests/browser/help-focus.cjs",
+      "bytes": 4928,
+      "sha256": "7269e59cdd1f2460de373dd0571333fd2d288582bed47b8f44377ab132abb3db"
     },
     {
       "path": "tests/browser/mentions.cjs",
@@ -1039,8 +1044,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 19837,
-      "sha256": "bb9a2e46d92d8708665d75c58e9f7fbbab64694d8317b9021ed674e9e0581792"
+      "bytes": 20002,
+      "sha256": "b0ba77acb35eb75e7288d8cddb7857daef32ac58dc104d9495557ce49f0580ef"
     },
     {
       "path": "web/js/mentions.jsx",

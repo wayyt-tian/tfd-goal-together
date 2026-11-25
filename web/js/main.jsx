@@ -358,7 +358,9 @@ function openHelp() {
     title: '三句话学会用',
     subtitle: '不需要培训，按下面的节奏来就好',
     body: <><Ui as="ol" className={"help-steps"}>{"\n      "}<Ui as="li">{icon('house')}<Ui as="div"><Ui as="b">{"“我的”是你的起点"}</Ui><Ui as="p">{"你负责的、你参与的、你自己发起的目标都在这里，每张卡片上方写着它属于哪个公司目标。"}</Ui></Ui></Ui>{"\n      "}<Ui as="li">{icon('pencil')}<Ui as="div"><Ui as="b">{"有进展就“记一笔”"}</Ui><Ui as="p">{"只填这次新增的数字，一句话说明可写可不写；系统自动累加，并实时汇总到上一级。遇到卡点选“需要支持”。"}</Ui></Ui></Ui>{"\n      "}<Ui as="li">{icon('git-fork')}<Ui as="div"><Ui as="b">{"想到好点子就“新建”"}</Ui><Ui as="p">{"可以挂在任何你参与的目标下面作为新的关键路径，也可以作为自主目标。上级和同事会实时看到。"}</Ui></Ui></Ui>{"\n    "}</Ui>{"\n    "}<Ui as="div" className={"legend"}><Ui as="b">{"颜色怎么读"}</Ui><Ui as="p"><Ui as="span" className={"chip tone-ok sm"}>{icon('sun')}{"顺利"}</Ui>{" 进度跟上了时间\u3000"}<Ui as="span" className={"chip tone-watch sm"}>{icon('hourglass')}{"稍慢"}</Ui>{" 比时间慢一点\u3000"}<Ui as="span" className={"chip tone-risk sm"}>{icon('triangle-alert')}{"落后"}</Ui>{" 需要一起想办法"}</Ui>{"\n    "}<Ui as="p">{"进度条上的小竖线是“时间已经过去多少”，填充超过竖线就是跑在前面。开始后的前 3 天不会显示落后。"}</Ui></Ui></>,
-    footer: <Ui as="button" type={"button"} className={"btn primary"} data-close={""}>{"知道了"}</Ui>
+    footer: <Ui as="button" type={"button"} className={"btn primary"} data-close={""}>{"知道了"}</Ui>,
+    // 打开帮助前账号菜单已收起，关闭时回到仍可见的头像入口。
+    onClose: () => $('.me-menu > summary')?.focus({ preventScroll: true })
   });
 }
 
