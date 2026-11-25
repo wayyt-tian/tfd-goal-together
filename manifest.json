@@ -249,8 +249,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 7034,
-      "sha256": "cf194362def2620e64f9dcc4d8beae15ec760d81acf3e1827ba4b566a533becc"
+      "bytes": 7455,
+      "sha256": "3ffce6fe7cf9934c61c676a046dfeb8b63e8d141529c9b651a528628da4df0a3"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
@@ -506,6 +506,16 @@
       "path": "docs/validation/formal-20261125/system-admin-data.png",
       "bytes": 192245,
       "sha256": "5deb50f680ff1332856f4e5fa9c500e4ba5d09515f8e3528f3db76c45c8d8fc1"
+    },
+    {
+      "path": "docs/validation/mention-layout-release-20261125/result.json",
+      "bytes": 1348,
+      "sha256": "209bb79a0ea9715d0f4b4daf3734a263d42e55e86148eb535eb06094cd1a1b88"
+    },
+    {
+      "path": "docs/validation/mention-layout-release-20261125/上线结果.md",
+      "bytes": 2169,
+      "sha256": "d74b9deda7f41a260ac860287377ece1664798e4b1582fa10ba266d9180548c5"
     },
     {
       "path": "docs/validation/mentions-20261125/mention-editor-768.png",
