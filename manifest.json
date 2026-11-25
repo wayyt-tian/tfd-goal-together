@@ -209,8 +209,8 @@
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
-      "bytes": 5239,
-      "sha256": "dab4182469903cf953e5920027e8d0fed3bfa561f6f6be9a827693bf4922c833"
+      "bytes": 5523,
+      "sha256": "d0c8822619663f14b180d591c3a2eb035e90516c0d7a51bd455b3d32b262b9b7"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -254,8 +254,8 @@
     },
     {
       "path": "docs/16_评论提及与反馈.md",
-      "bytes": 5260,
-      "sha256": "89804cf2c880a09f9da8e85ed99dfaa07002fcfc87143fb27c47353ec20fa73e"
+      "bytes": 5519,
+      "sha256": "75813b7dd0176734028423bc04a87885f2c2da15b3fafbcbec1e9f7bb7e401bb"
     },
     {
       "path": "docs/examples/README.md",
@@ -964,8 +964,8 @@
     },
     {
       "path": "web/css/mentions.css",
-      "bytes": 5425,
-      "sha256": "721c66530dc47b4adf00f7e8c507ea8ef5b1757606c6e8705cd63d46144c49f5"
+      "bytes": 5527,
+      "sha256": "978046febdd91451294a85b0c59a7ab6b8437a29b1fd87b464e0454a0630958d"
     },
     {
       "path": "web/css/notifications.css",
@@ -999,8 +999,8 @@
     },
     {
       "path": "web/js/mentions.jsx",
-      "bytes": 17323,
-      "sha256": "31d26ee50ec151a3ec541e2590419e19c8f73208c0b70d639607bba9d7e10210"
+      "bytes": 17383,
+      "sha256": "c9d4244a18e79a24da459fcc7bca3f218500b4efcf8e43b103260feae0085d68"
     },
     {
       "path": "web/js/modes.jsx",
@@ -1069,8 +1069,8 @@
     },
     {
       "path": "web/js/views/goal.jsx",
-      "bytes": 25310,
-      "sha256": "ecda0be6c7f7309ca27b6492796c0013721aff67300511ecc6bceebe6f9044dd"
+      "bytes": 25283,
+      "sha256": "80c51f28d0040dd9f85b7688122c6a5a01991293b2104597eeae39c23d3102fd"
     },
     {
       "path": "web/js/views/home.jsx",

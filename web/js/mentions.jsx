@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { get } from './api.js';
 import { store, person, mutate } from './store.js';
-import { icon, avatar, toast } from './ui.jsx';
+import { icon, toast } from './ui.jsx';
 import '../css/mentions.css';
 
 // 所有位置均为浏览器原生字符串的 UTF-16 下标；编辑到提及文字时取消该次提及。
@@ -134,7 +134,7 @@ export function MentionInput({ goalId, name = 'note', rows = 3, placeholder = '�
     {open && <div ref={popup} popover="manual" className="mention-pop" role="listbox" id={id + '-list'} aria-label="选择要提醒的同事">
       <div className="mention-pop-head"><b>提醒哪位同事</b><button type="button" className="icon-btn xs" aria-label="关闭同事列表" onClick={() => { setTrigger(null); textarea.current?.focus(); }}>{icon('x')}</button></div>
       <p className="mention-scope">仅列出可查看这个目标的在职同事</p>
-      {loading ? <p className="mention-status" role="status">正在查找同事…</p> : error ? <p className="mention-status error" role="alert">{error}</p> : items.length ? items.map((candidate, index) => <button key={candidate.id} id={`${id}-${candidate.id}`} role="option" aria-selected={index === selected} type="button" data-user-id={candidate.id} className={'mention-option' + (index === selected ? ' selected' : '')} onPointerDown={event => event.preventDefault()} onMouseEnter={() => setSelected(index)} onClick={() => choose(candidate)}>{avatar(candidate.id, 'sm')}<span><b>{candidate.name}{candidate.id === store.me?.id ? '（我）' : ''}</b><small>{candidate.dept}</small></span></button>) : <p className="mention-status">没有找到同事，试试姓名或部门。</p>}
+      {loading ? <p className="mention-status" role="status">正在查找同事…</p> : error ? <p className="mention-status error" role="alert">{error}</p> : items.length ? items.map((candidate, index) => <button key={candidate.id} id={`${id}-${candidate.id}`} role="option" aria-selected={index === selected} type="button" data-user-id={candidate.id} className={'mention-option' + (index === selected ? ' selected' : '')} onPointerDown={event => event.preventDefault()} onMouseEnter={() => setSelected(index)} onClick={() => choose(candidate)}><span className="mention-option-text"><b className="mention-option-name">{candidate.name}{candidate.id === store.me?.id ? '（我）' : ''}</b><small className="mention-option-dept">{candidate.dept}</small></span></button>) : <p className="mention-status">没有找到同事，试试姓名或部门。</p>}
     </div>}
   </div>;
 }
