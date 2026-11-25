@@ -249,13 +249,13 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 7455,
-      "sha256": "3ffce6fe7cf9934c61c676a046dfeb8b63e8d141529c9b651a528628da4df0a3"
+      "bytes": 8008,
+      "sha256": "b0d28d711bb5337660a5345d1079339871b8d071ef8417c25aab0f3976a86de1"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
-      "bytes": 6318,
-      "sha256": "f1640623c81c6f18d5dd07a01f70ec92ca4ec783fc8dfd7a2bd355e3f3241c5b"
+      "bytes": 6384,
+      "sha256": "f1eb57ae57f27775f99365c711d2d5940e10f8f00afd55931edaf74074199a17"
     },
     {
       "path": "docs/examples/README.md",
@@ -459,8 +459,8 @@
     },
     {
       "path": "docs/validation/comment-withdraw-20261126/result.json",
-      "bytes": 1012,
-      "sha256": "b03f03281e31d68668591d193b9ee898adf99116a63cb5c6337ce379b7cae4ca"
+      "bytes": 1156,
+      "sha256": "f0340e216598b8e282befcdde3d3e59eb70d2ed2d1a9ca4d0102b9d3329e2472"
     },
     {
       "path": "docs/validation/comment-withdraw-20261126/rewrite-draft-390.png",
@@ -474,8 +474,8 @@
     },
     {
       "path": "docs/validation/comment-withdraw-20261126/验收结果.md",
-      "bytes": 2788,
-      "sha256": "0def752909cd27da14c1db69b7ba17d432e4a6e243ff2e505ff682a05bada6ae"
+      "bytes": 2968,
+      "sha256": "daffc4acf4fc7398e6be584f8966507e3bc87587f341ad8b69eef178851a2654"
     },
     {
       "path": "docs/validation/formal-20261125/account-mobile.png",
@@ -691,6 +691,36 @@
       "path": "docs/validation/pg-react-20261125/visual-comparison.json",
       "bytes": 19505,
       "sha256": "70a5ae7ccc9bc421620da92e2be95a632443cd3fdef735589ccf1838aa2c6f64"
+    },
+    {
+      "path": "docs/validation/product-release-20261126/comment-rewrite-withdraw-1366.png",
+      "bytes": 172742,
+      "sha256": "9722db7f7318e65b7c821f714502ae7d7901f7be937138d84dbae31fa413dd8d"
+    },
+    {
+      "path": "docs/validation/product-release-20261126/help-focus-390.png",
+      "bytes": 176430,
+      "sha256": "6d9f18e3fa3528221637ab94b8b3895d6026275d0a1dfbe3705e9d648157f4d0"
+    },
+    {
+      "path": "docs/validation/product-release-20261126/home-390.png",
+      "bytes": 167528,
+      "sha256": "f42b6b5c6a8b9dff12be9b5ea35f03f6377001fad69fb9a9d97e43dcd026f154"
+    },
+    {
+      "path": "docs/validation/product-release-20261126/mention-390.png",
+      "bytes": 102176,
+      "sha256": "aa18b5f1a739681f28270a5e3bafaf4ff17f098bc5ceaca983fb8d027644d8cf"
+    },
+    {
+      "path": "docs/validation/product-release-20261126/result.json",
+      "bytes": 13990,
+      "sha256": "ff194dc608f14c1e560b720879d958a97e851b49a46a12bf86cde14898517cbb"
+    },
+    {
+      "path": "docs/validation/product-release-20261126/上线结果.md",
+      "bytes": 6003,
+      "sha256": "1089d7b5558902e31e33575bf5d4e7ba8766ac25bf1dc97d0cfea93adf85de9c"
     },
     {
       "path": "docs/validation/refactor-20261125/demo-check.txt",
