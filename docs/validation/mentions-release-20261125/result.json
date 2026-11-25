@@ -1,0 +1,104 @@
+{
+  "status": "published",
+  "origin": "https://goal.tywldx.ltd",
+  "commit": "0bdcedd8eace8291ad246b6442b4aa9b3e00353a",
+  "release": "20261125T151943Z-0bdcedd8eace",
+  "image": "goal-together-app:20261125T151943Z-0bdcedd8eace",
+  "image_id": "sha256:b815f1c7adc126b25685da50fbff19598cd1809fb3bd77784bf4b48724b799fd",
+  "platform": "linux/amd64",
+  "image_archive_sha256": "9db89fc89db4ace1aff89c4b1abc9f16ce454511b35f4a56ffca2f6db7205d79",
+  "migrations": [
+    "001-initial.sql",
+    "002-formal.sql",
+    "003-collaboration.sql",
+    "004-reaction-cheer.sql"
+  ],
+  "backup": {
+    "path": "/srv/goal-together/backups/20261125T151943Z-0bdcedd8eace.dump",
+    "bytes": 43108,
+    "sha256": "3bf9fd0495bdba44d7df62174de84e19a955761233c87a70c256a3e1505eab99",
+    "restore_list_verified": true
+  },
+  "migration_verification": {
+    "status": "applied",
+    "at": "2026-11-25T15:13:53.913Z",
+    "migrations": [
+      "003-collaboration.sql",
+      "004-reaction-cheer.sql"
+    ],
+    "backup": "before-upgrade-2026-11-25T15-13-53-667Z-5ff8c822.dump",
+    "backup_bytes": 39317,
+    "backup_sha256": "dac6d9938a3c4b6e142d83d4111055aa20f14f9e24fcc0e7f125cca8c4ca2d08",
+    "restore_list_verified": true,
+    "pre_collaboration_schema_verified": true,
+    "legacy_credentials_retained": true
+  },
+  "local_tests": {
+    "groups": 9,
+    "cases": 87,
+    "browser_workflows": 35,
+    "release_tool_tests": 27
+  },
+  "online_checks": [
+    {
+      "check": "正式入口仅未认证GET，无业务读取或写入",
+      "status": "通过"
+    },
+    {
+      "check": "两位虚构演示身份登录并创建唯一临时自主目标",
+      "status": "通过"
+    },
+    {
+      "check": "评论里选择@同事，被提及者实时收到工作台通知",
+      "status": "通过"
+    },
+    {
+      "check": "收到、赞、加油三类SVG回复依次生效，收件者只见实际结果",
+      "status": "通过"
+    },
+    {
+      "check": "文字回复只显示真实内容，通知可以定位原评论并刷新保留",
+      "status": "通过"
+    },
+    {
+      "check": "1366、768、390像素通知、原评论、提及候选和回复选项无溢出",
+      "status": "通过"
+    },
+    {
+      "check": "正式保持未认证，脚本和资源无错误且无越界写入",
+      "status": "通过"
+    },
+    {
+      "check": "仅归档本轮新增演示目标并退出虚构身份",
+      "status": "通过"
+    }
+  ],
+  "online_cleanup": {
+    "attempted": true,
+    "archived": true,
+    "notificationsHidden": true,
+    "sessionsClosed": true
+  },
+  "page_errors": 0,
+  "resource_failures": 0,
+  "out_of_scope_writes": 0,
+  "formal_test_writes": false,
+  "static_files_verified": 9,
+  "other_containers_unchanged": 12,
+  "other_http_unchanged": true,
+  "cleanup": {
+    "removed_images": [
+      "goal-together-app:20261125T150829Z-d576b5d97e12"
+    ],
+    "skipped_images": [],
+    "recovery_archive_pending": [],
+    "cleanup_error": null
+  },
+  "free_gib": 27.54,
+  "limitations": [
+    "真实触屏和读屏软件",
+    "生产并发压测",
+    "真实正式业务写入",
+    "正式数据库实际回退"
+  ]
+}

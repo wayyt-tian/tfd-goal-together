@@ -249,13 +249,13 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 6579,
-      "sha256": "ebf1c3c7fecba633ffe3be8ca172af6565a1edc66180c62aab8481626a89187b"
+      "bytes": 7034,
+      "sha256": "cf194362def2620e64f9dcc4d8beae15ec760d81acf3e1827ba4b566a533becc"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
-      "bytes": 5207,
-      "sha256": "d839f8ecb76f4eab8d39a9fe6065b2ac2ddc62013eb4dca189fbe60a31b06c35"
+      "bytes": 5260,
+      "sha256": "89804cf2c880a09f9da8e85ed99dfaa07002fcfc87143fb27c47353ec20fa73e"
     },
     {
       "path": "docs/examples/README.md",
@@ -524,13 +524,23 @@
     },
     {
       "path": "docs/validation/mentions-20261125/result.json",
-      "bytes": 1263,
-      "sha256": "28327152a1a131b55a2b75717e92aa3b9340419d6a46fce26c4cd5b08c8f55c1"
+      "bytes": 1298,
+      "sha256": "2211ca136487b669fec945c2704dc59bfc217c87573e56cb773cd0bc2857e74f"
     },
     {
       "path": "docs/validation/mentions-20261125/验收结果.md",
-      "bytes": 3482,
-      "sha256": "59abbb88cd9b105a5601eafa5790e0ca234038113cbf397fc7253c8d47a419f6"
+      "bytes": 3591,
+      "sha256": "7f8d7a388ad541f21129cfd3aafce65e1ea1c2d2d833d44480367bc9c54f8a32"
+    },
+    {
+      "path": "docs/validation/mentions-release-20261125/result.json",
+      "bytes": 3132,
+      "sha256": "b4413b0d022c2952b939360fbb06385280e9030d644c97b07441c3eade3f67d9"
+    },
+    {
+      "path": "docs/validation/mentions-release-20261125/上线结果.md",
+      "bytes": 4174,
+      "sha256": "59f7d677b4d60fbcd05a1da5e5de2c76b03dc7d668334311a3ac0d419e1eda8b"
     },
     {
       "path": "docs/validation/month-filter-20261125/browser.log",
