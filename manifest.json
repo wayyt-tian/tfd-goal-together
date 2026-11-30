@@ -174,8 +174,8 @@
     },
     {
       "path": "docs/00_先读我.md",
-      "bytes": 6434,
-      "sha256": "91e03e8f3e46f4f1fb1663f6ef1d12b3b3e9f805379bf5e8337f4b0bcf839f56"
+      "bytes": 6599,
+      "sha256": "4f544d8b40fc338a394d1687505cc1ca32e525794cff09a499736dda8f6ee3d4"
     },
     {
       "path": "docs/01_产品与验收.md",
@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/02_业务规则与权限.md",
-      "bytes": 13813,
-      "sha256": "20ebabb65f432575610c96d7041c63d4e833d7cd65653552c132e6b8853e57d3"
+      "bytes": 13816,
+      "sha256": "7b0c475ba0c5dc24c317d811032d7d92c6a52237a2000a26e905d53a49b8b1b9"
     },
     {
       "path": "docs/03_架构与代码地图.md",
@@ -249,13 +249,13 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 8008,
-      "sha256": "b0d28d711bb5337660a5345d1079339871b8d071ef8417c25aab0f3976a86de1"
+      "bytes": 8574,
+      "sha256": "77211c8836e7b8be9509bff17fc0f4d795025188ca65403faeb87f88742b164f"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
-      "bytes": 6384,
-      "sha256": "f1eb57ae57f27775f99365c711d2d5940e10f8f00afd55931edaf74074199a17"
+      "bytes": 6399,
+      "sha256": "f65d1452f7268e877898dd1ad46cbf89dbe7cd86ad953905a3b516dbab5fdc1c"
     },
     {
       "path": "docs/17_角色操作与周会协同速查指南.md",
@@ -761,6 +761,36 @@
       "path": "docs/validation/release-20261125/结果.md",
       "bytes": 1960,
       "sha256": "68ba68fc8a414b067126d7d2d253656b06d5da3b6cb6c22d8af9bd5c101487c9"
+    },
+    {
+      "path": "docs/validation/workbench-release-20261130/home-390.png",
+      "bytes": 134910,
+      "sha256": "d3d3d6597d72c3ffd938e4a0c66da02356c5f474c645293d52da4e26ecf14b91"
+    },
+    {
+      "path": "docs/validation/workbench-release-20261130/message-center-390.png",
+      "bytes": 121293,
+      "sha256": "6e71edfa681a9788e15d6eff99e19fe2c6c977f91a211d0a10afbf200eeddf70"
+    },
+    {
+      "path": "docs/validation/workbench-release-20261130/result.json",
+      "bytes": 15035,
+      "sha256": "04488bc1e453549ad17da0158eb2c4a58e0e6672323f1290402e2b141d00b48c"
+    },
+    {
+      "path": "docs/validation/workbench-release-20261130/review-1366.png",
+      "bytes": 206729,
+      "sha256": "9b9cb1c6b9c4ea9741514683005267ceecadceac81d3010be9b885efe5c28924"
+    },
+    {
+      "path": "docs/validation/workbench-release-20261130/review-390.png",
+      "bytes": 112531,
+      "sha256": "1dd0a16e29d72a6ccd34738e7b386d7b3ddeb01b97041e8a63948d904eaab04e"
+    },
+    {
+      "path": "docs/validation/workbench-release-20261130/上线结果.md",
+      "bytes": 5663,
+      "sha256": "6b204b352e07d7430b8c887edff859aa7d128988e3631a4f0e5ffa7a8ca35680"
     },
     {
       "path": "docs/产品说明.md",
