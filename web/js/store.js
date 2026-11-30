@@ -31,6 +31,7 @@ export function load(data) {
     cheersReceived: data.cheersReceived || [], notificationsUnread: data.notificationsUnread || 0, migration: data.migration || null, directoryInitialization: data.directoryInitialization || null
   });
   store.reviewUpdates = [];
+  store.removedGoalIds = [];
   store.people = new Map(data.people.map(person => [person.id, person]));
   store.departments = data.departments;
   store.goals = new Map(data.goals.map(goal => [goal.id, goal]));
@@ -50,7 +51,7 @@ export function applyDelta(delta) {
   if (delta.reload) return reload();
   const unreadChanged = delta.notificationsUnread !== undefined && delta.notificationsUnread !== store.notificationsUnread;
   if (delta.notificationsUnread !== undefined) store.notificationsUnread = delta.notificationsUnread;
-  if (delta.seq <= store.seq && !delta.goals?.length && !delta.events?.length && !delta.reviewUpdates?.length) {
+  if (delta.seq <= store.seq && !delta.goals?.length && !delta.events?.length && !delta.reviewUpdates?.length && !delta.removed?.length) {
     if (unreadChanged) changed('notifications');
     return;
   }
@@ -73,6 +74,7 @@ export function applyDelta(delta) {
   store.seq = Math.max(store.seq, delta.seq);
   store.updatedEvents = delta.events || [];
   store.reviewUpdates = delta.reviewUpdates || [];
+  store.removedGoalIds = delta.removed || [];
   if (delta.events?.length) {
     const known = new Set(store.feed.map(event => event.seq));
     const fresh = delta.events.filter(event => event.seq > previousSeq && !known.has(event.seq)).map(event => ({ ...event, fresh: at }));

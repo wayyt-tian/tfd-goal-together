@@ -209,8 +209,8 @@
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
-      "bytes": 7091,
-      "sha256": "bcce68125db085677b2b2a40d07658cee38db681a45d2eb01c5ef02780e66653"
+      "bytes": 7364,
+      "sha256": "889241ff27eafb8b406deba7255ccba52ef52ea4b5510aa5bd12d2ea3a1c2147"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -944,8 +944,8 @@
     },
     {
       "path": "tests/browser/review-live.cjs",
-      "bytes": 5827,
-      "sha256": "1b735160b32b4f13abb13dfc0758e25824ece7a6e6142ab0a7444d4955bb755e"
+      "bytes": 7007,
+      "sha256": "f3c59670d5b83ada0d5207c67b198808629f8a71a58562ddb1a975fc5328993f"
     },
     {
       "path": "tests/browser/workbench-upgrade.cjs",
@@ -1149,8 +1149,8 @@
     },
     {
       "path": "web/js/store.js",
-      "bytes": 9640,
-      "sha256": "9871ae8abdab9bb1818a2f13524483cad42ca6250ef9980c31c3c8b46f0d055d"
+      "bytes": 9741,
+      "sha256": "404ad96db6bc8f5eefb89fd1e4add2b09c5a881d0dc42df4f3c26d52f24f3828"
     },
     {
       "path": "web/js/ui.jsx",
@@ -1209,8 +1209,8 @@
     },
     {
       "path": "web/js/views/person.jsx",
-      "bytes": 25115,
-      "sha256": "51d6d911c104c8d361e570fbf4a51aa4049911130d3427257d29379189e816cc"
+      "bytes": 25156,
+      "sha256": "4c9c776c7b6f33b256fa9ab29ecc6626f1a28fe04348f0583933930122ffc967"
     },
     {
       "path": "web/js/views/pulse.jsx",

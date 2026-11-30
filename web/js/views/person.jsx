@@ -340,7 +340,7 @@ export default {
     clearTimeout(s.timer);
   },
   onStore(kind, params, ctx) {
-    if (kind === 'delta' && params.tab === 'review' && (store.reviewUpdates || []).some(update => update.userId === Number(s.id) && update.period === s.month)) loadSnapshot(ctx);
+    if (kind === 'delta' && params.tab === 'review' && ((store.removedGoalIds || []).length || (store.reviewUpdates || []).some(update => update.userId === Number(s.id) && update.period === s.month))) loadSnapshot(ctx);
     if (kind === 'delta' && (store.updatedEvents || []).length) {
       const updates = new Map(store.updatedEvents.map(event => [event.seq, event]));
       s.events = s.events.map(event => updates.get(event.seq) || event);
