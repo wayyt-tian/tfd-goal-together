@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { get } from './api.js';
-import { store, person, mutate } from './store.js';
+import { store, goal as getGoal, person, teamSet, mutate } from './store.js';
 import { icon, toast, confirmSheet } from './ui.jsx';
 import '../css/mentions.css';
 
@@ -27,6 +27,18 @@ export function readMentionDraft(form, name = 'note') {
   return { note, mentions: mentions.map(({ userId, start, end }) => ({ userId, start: start - offset, end: end - offset })).filter(item => item.start >= 0 && item.end <= note.length) };
 }
 
+function candidateMeta(goalId, candidate) {
+  const p = person(candidate.id);
+  const g = getGoal(goalId);
+  const team = store.access ? teamSet() : new Set();
+  let tag = '';
+  if (g && (g.ownerId === candidate.id || g.memberIds.includes(candidate.id))) tag = '目标相关';
+  else if (p.departmentId !== null && p.departmentId === store.me?.departmentId) tag = '同部门';
+  else if (candidate.id === store.me?.managerId || team.has(candidate.id)) tag = '汇报线';
+  const subtitle = p.title ? `${candidate.dept} · ${p.title}` : candidate.dept;
+  return { tag, subtitle };
+}
+
 export function MentionInput({ goalId, name = 'note', rows = 3, placeholder = '说说最新情况，输入 @ 提醒同事', autoFocus = false, label = '评论内容', disabled = false, initialNote = '', initialMentions = [] }) {
   const textarea = useRef(null), popup = useRef(null);
   const id = useId().replaceAll(':', '');
@@ -40,11 +52,20 @@ export function MentionInput({ goalId, name = 'note', rows = 3, placeholder = '�
     selection.current = caret;
     if (composing.current || currentMentions.some(item => caret > item.start && caret <= item.end)) { setTrigger(null); return; }
     const prefix = text.slice(0, caret), at = prefix.lastIndexOf('@');
-    if (at < 0 || /[\w.+-]/.test(text[at - 1] || '') || caret - at > 31 || /[\n@]/.test(prefix.slice(at + 1))) { setTrigger(null); return; }
-    setTrigger({ start: at, end: caret, query: prefix.slice(at + 1) });
+    if (at < 0 || /[\w.+-]/.test(text[at - 1] || '') || currentMentions.some(item => item.start < caret && item.end > at)) { setTrigger(null); return; }
+    const rawQuery = prefix.slice(at + 1);
+    if (rawQuery.length > 30 || /[\s\u3000@]/.test(rawQuery)) { setTrigger(null); return; }
+    setTrigger({ start: at, end: caret, query: rawQuery });
   };
   const update = (text, caret) => {
-    const changed = adjustMentions(note, text, mentions);
+    let changed = adjustMentions(note, text, mentions);
+    if (trigger && caret > trigger.start + 1 && /^[ \u3000]$/.test(text[caret - 1]) && changed.length < 10 && !changed.some(item => item.start === trigger.start)) {
+      const typedName = text.slice(trigger.start + 1, caret - 1);
+      const exact = typedName ? items.filter(candidate => candidate.name === typedName) : [];
+      if (exact.length === 1 && text.slice(trigger.start, trigger.start + 1 + exact[0].name.length) === '@' + exact[0].name) {
+        changed = [...changed, { userId: exact[0].id, start: trigger.start, end: trigger.start + 1 + exact[0].name.length, name: exact[0].name }].sort((a, b) => a.start - b.start);
+      }
+    }
     setNote(text); setMentions(changed); findTrigger(text, caret, changed);
   };
   useEffect(() => {
@@ -133,8 +154,16 @@ export function MentionInput({ goalId, name = 'note', rows = 3, placeholder = '�
     <div className="mention-tools"><button type="button" data-mention-open="" className="mention-open" onClick={startMention} disabled={disabled}><b aria-hidden="true">@</b> 提醒同事</button><small>{names.length ? `将提醒：${names.join('、')}` : '选择同事后，对方会在“我的”收到提醒'}</small></div>
     {open && <div ref={popup} popover="manual" className="mention-pop" role="listbox" id={id + '-list'} aria-label="选择要提醒的同事">
       <div className="mention-pop-head"><b>提醒哪位同事</b><button type="button" className="icon-btn xs" aria-label="关闭同事列表" onClick={() => { setTrigger(null); textarea.current?.focus(); }}>{icon('x')}</button></div>
-      <p className="mention-scope">仅列出可查看这个目标的在职同事</p>
-      {loading ? <p className="mention-status" role="status">正在查找同事…</p> : error ? <p className="mention-status error" role="alert">{error}</p> : items.length ? items.map((candidate, index) => <button key={candidate.id} id={`${id}-${candidate.id}`} role="option" aria-selected={index === selected} type="button" data-user-id={candidate.id} className={'mention-option' + (index === selected ? ' selected' : '')} onPointerDown={event => event.preventDefault()} onMouseEnter={() => setSelected(index)} onClick={() => choose(candidate)}><span className="mention-option-text"><b className="mention-option-name">{candidate.name}{candidate.id === store.me?.id ? '（我）' : ''}</b><small className="mention-option-dept">{candidate.dept}</small></span></button>) : <p className="mention-status">没有找到同事，试试姓名或部门。</p>}
+      <p className="mention-scope">仅列出可查看这个目标的在职同事（目标相关与同部门置顶）</p>
+      {loading ? <p className="mention-status" role="status">正在查找同事…</p> : error ? <p className="mention-status error" role="alert">{error}</p> : items.length ? items.map((candidate, index) => {
+        const meta = candidateMeta(goalId, candidate);
+        return <button key={candidate.id} id={`${id}-${candidate.id}`} role="option" aria-selected={index === selected} type="button" data-user-id={candidate.id} className={'mention-option' + (index === selected ? ' selected' : '')} onPointerDown={event => event.preventDefault()} onMouseEnter={() => setSelected(index)} onClick={() => choose(candidate)}>
+          <span className="mention-option-text">
+            <b className="mention-option-name">{candidate.name}{candidate.id === store.me?.id ? '（我）' : ''}{meta.tag ? <em className="tag muted">{meta.tag}</em> : null}</b>
+            <small className="mention-option-dept">{meta.subtitle}</small>
+          </span>
+        </button>;
+      }) : <p className="mention-status">{query && store.me?.name && store.me.name.includes(query.trim()) ? '不用 @ 自己，输入其他同事姓名即可提醒对方。' : '没有找到同事，试试姓名、职位或部门。'}</p>}
     </div>}
   </div>;
 }
@@ -217,6 +246,45 @@ export function ReplyComposer({ event, onSent, onCancel }) {
     {error && <p className="reply-error" role="alert">{error}</p>}
     <div className="reply-actions">{onCancel && <button type="button" className="btn ghost sm" onClick={onCancel} disabled={pending}>取消</button>}<button type="submit" className="btn primary sm" data-reply-send="" disabled={pending}>{icon('send')}{pending ? '发送中…' : '发送回复'}</button></div>
   </form>;
+}
+
+export function RecognitionControl({ event }) {
+  const g = getGoal(event.goalId);
+  const [pending, setPending] = useState(false);
+  const [recognizedBy, setRecognizedBy] = useState(event.data?.recognizedBy || null);
+  const [recognizedNote, setRecognizedNote] = useState(event.data?.recognizedNote || '');
+  useEffect(() => {
+    setRecognizedBy(event.data?.recognizedBy || null);
+    setRecognizedNote(event.data?.recognizedNote || '');
+  }, [event.data?.recognizedBy, event.data?.recognizedNote]);
+
+  if (!g || event.type !== 'checkin.created' || event.data?.comment || event.data?.voided || !event.refId) return null;
+  const isCollaboratorEntry = event.actorId !== g.ownerId;
+  const canRecognize = Boolean(g.perms?.recognize && event.actorId !== store.me.id);
+  if (!recognizedBy && (!isCollaboratorEntry || !canRecognize)) return null;
+
+  const toggle = async () => {
+    if (pending) return;
+    setPending(true);
+    try {
+      const cancel = Boolean(recognizedBy);
+      const res = await mutate('POST', `/api/checkins/${encodeURIComponent(event.refId)}/recognize`, cancel ? { cancel: true } : { note: '协作交付已确认计入周期成果' });
+      setRecognizedBy(res.recognizedBy);
+      setRecognizedNote(res.recognizedNote || '');
+      toast(cancel ? '已取消协作贡献确认' : '已确认协作贡献，已计入对方周期成果快照');
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return <div className="recognition-bar">
+    {recognizedBy ? <span className="chip tone-ok sm" data-recognized-badge="">{icon('trophy')}{person(recognizedBy).name} 已确认协作贡献{recognizedNote ? ` · ${recognizedNote}` : ''}</span> : null}
+    {canRecognize ? <button type="button" className={`ev-btn${recognizedBy ? ' on' : ''}`} data-recognize-checkin={event.refId} disabled={pending} onClick={toggle}>
+      {icon('hand-heart')}{pending ? '处理中…' : recognizedBy ? '取消确认' : '确认协作贡献'}
+    </button> : null}
+  </div>;
 }
 
 export function EventFeedback({ event, canReply = true, onRespond }) {

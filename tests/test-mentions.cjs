@@ -206,9 +206,12 @@ const { postgresTool }=require('../src/db/backup.cjs');
     const before={};for(const table of ['goals','checkins','events','cheers','user_state','users'])before[table]=await db.many('SELECT * FROM '+table);
     upgraded=await startServer({legacyFixtures:false,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema,GUOQI_DUAL:'0'}});
     const report=JSON.parse(fs.readFileSync(path.join(upgraded.dir,'migration-report.json')));
-    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['003-collaboration.sql','004-reaction-cheer.sql']);
+    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['003-collaboration.sql','004-reaction-cheer.sql','005-workbench-upgrade.sql']);
     const dump=path.join(upgraded.dir,'backups',report.backup);assert.equal(fs.readFileSync(dump).subarray(0,5).toString(),'PGDMP');
-    for(const table of Object.keys(before))assert.deepEqual(await db.many('SELECT * FROM '+table),before[table],table+' 历史数据必须原样保留');
+    for(const table of Object.keys(before)){
+     const cols=before[table][0]?Object.keys(before[table][0]).map(k=>`"${k}"`).join(','):'*';
+     assert.deepEqual(await db.many(`SELECT ${cols} FROM ${table}`),before[table],table+' 历史数据必须原样保留');
+    }
     assert.equal((await db.one('SELECT COUNT(*) AS n FROM notifications')).n,0);assert.equal((await db.one('SELECT COUNT(*) AS n FROM event_reactions')).n,0);
    }finally{if(upgraded)await upgraded.stop();await db.close();await isolated.cleanup();}
   }],
@@ -236,14 +239,17 @@ const { postgresTool }=require('../src/db/backup.cjs');
     const before={};for(const table of ['goals','goal_members','checkins','events','event_reactions','notifications','users'])before[table]=await db.many('SELECT * FROM '+table+' ORDER BY 1');
     upgraded=await startServer({legacyFixtures:false,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema,GUOQI_DUAL:'0'}});
     const report=JSON.parse(fs.readFileSync(path.join(upgraded.dir,'migration-report.json')));
-    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['004-reaction-cheer.sql']);
+    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['004-reaction-cheer.sql','005-workbench-upgrade.sql']);
     const dump=path.join(upgraded.dir,'backups',report.backup);assert.equal(fs.readFileSync(dump).subarray(0,5).toString(),'PGDMP');
     const child=postgresTool(db,'pg_restore',['--schema-only','--file=-']);let backupSchema='',backupError='';
     child.stdout.on('data',chunk=>{backupSchema+=chunk;});child.stderr.on('data',chunk=>{backupError+=chunk;});
     const backupDone=new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',code=>code===0?resolve():reject(new Error('检查升级前备份失败：'+backupError)));});
     child.stdin.end(fs.readFileSync(dump));await backupDone;
     assert.match(backupSchema,/event_reactions_reaction_check/);assert.match(backupSchema,/'ok'/);assert.doesNotMatch(backupSchema,/'cheer'/,'备份必须先于支持加油的约束变更');
-    for(const table of Object.keys(before))assert.deepEqual(await db.many('SELECT * FROM '+table+' ORDER BY 1'),before[table],table+' 升级不得改写历史原行');
+    for(const table of Object.keys(before)){
+     const cols=before[table][0]?Object.keys(before[table][0]).map(k=>`"${k}"`).join(','):'*';
+     assert.deepEqual(await db.many(`SELECT ${cols} FROM ${table} ORDER BY 1`),before[table],table+' 升级不得改写历史原行');
+    }
     for(const [who,phone] of [['owner','13900009610'],['old','13900009611'],['received','13900009612']])ok(await upgraded.rawCall(who,'POST','/api/login',{phone,password}));
     const readEvent=async()=>ok(await upgraded.rawCall('owner','GET','/api/events?event='+seq)).items[0];
     assert.deepEqual((await readEvent()).reactions,[{key:'get',userIds:[2,3]}],'历史 OK 和收到应合并，不得映射成加油');

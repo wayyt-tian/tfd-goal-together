@@ -4,6 +4,7 @@ import { shiftMonth } from './period.js';
 import { icon } from './ui.jsx';
 
 export function monthFilter({ detail = false } = {}) {
+  const isCurrent = store.month === store.today.slice(0, 7);
   return <Ui as="section" className="month-filter" aria-label="目标周期筛选">
     <Ui as="div" className="month-controls">
       <Ui as="label" className="month-label" htmlFor="goal-month">{icon('calendar')}目标月份</Ui>
@@ -12,8 +13,8 @@ export function monthFilter({ detail = false } = {}) {
         <Ui as="input" id="goal-month" type="month" min="0001-01" max="9999-12" value={store.month} data-change="month-select" aria-label="目标月份" />
         <Ui as="button" type="button" className="btn ghost icon-only" data-act="month-shift" data-offset="1" aria-label="下个月" disabled={!shiftMonth(store.month, 1)}>{icon('chevron-right')}</Ui>
       </Ui>
-      <Ui as="button" type="button" className="btn soft sm" data-act="month-current" disabled={store.month === store.today.slice(0, 7)}>回到当月</Ui>
+      <Ui as="button" type="button" className="btn soft sm" data-act="month-current" disabled={isCurrent}>回到当月</Ui>
     </Ui>
-    <Ui as="p" className="month-hint">{detail ? '切换月份将返回目标地图；目标汇总按完整周期累计。' : '按目标周期筛选，跨月目标会在覆盖的月份显示。'}</Ui>
+    {detail ? <Ui as="p" className="month-hint">切换月份将返回目标地图</Ui> : !isCurrent ? <Ui as="p" className="month-hint">当前按所选月份周期筛选</Ui> : null}
   </Ui>;
 }

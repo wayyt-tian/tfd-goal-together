@@ -281,7 +281,9 @@ let lastPresence = -1;
 function broadcast(event, data) {
   const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const stream of streams) {
+    if (event === 'seq' && data.seq <= stream.seq) continue;
     try {
+      if (event === 'seq') stream.seq = data.seq;
       stream.response.write(message);
     } catch {
       streams.delete(stream);
@@ -305,27 +307,45 @@ function schedulePresence() {
     }
   }, 1500);
 }
+let pendingSeq = 0;
+let seqTimer = null;
+function flushSeqBroadcast() {
+  if (seqTimer) {
+    clearTimeout(seqTimer);
+    seqTimer = null;
+  }
+  if (pendingSeq > lastBroadcastSeq) {
+    lastBroadcastSeq = pendingSeq;
+    broadcast('seq', { seq: lastBroadcastSeq });
+  }
+}
+function scheduleSeqBroadcast(seq, immediate = false) {
+  if (seq > pendingSeq) pendingSeq = seq;
+  if (immediate) {
+    flushSeqBroadcast();
+    return;
+  }
+  if (seqTimer) return;
+  seqTimer = setTimeout(flushSeqBroadcast, 60);
+  if (seqTimer.unref) seqTimer.unref();
+}
 function afterCommit() {/* 仅由事务提交回调广播，事务内不会提前通知。 */}
 database.setOnCommit(async context => {
   goals.commit(context);
-  await closeRevokedStreams();
+  const orgOrPermChange = context.eventTypes.has('org.changed') || context.eventTypes.has('settings.changed');
+  if (orgOrPermChange) await closeRevokedStreams();
   if (context.seq > lastBroadcastSeq) {
-    lastBroadcastSeq = context.seq;
-    broadcast('seq', {
-      seq: context.seq
-    });
+    scheduleSeqBroadcast(context.seq, orgOrPermChange);
   }
 });
 const stopListening = await database.listen(async data => {
   if(data.seq<=lastBroadcastSeq)return;
   goals.invalidate();
+  // 通知可能早于本进程提交回调抵达，先撤销失效会话，再推送新游标。
   await closeRevokedStreams();
   const row = await database.one('SELECT value FROM event_clock WHERE id=1');
   if (row.value > lastBroadcastSeq) {
-    lastBroadcastSeq = row.value;
-    broadcast('seq', {
-      seq: row.value
-    });
+    scheduleSeqBroadcast(row.value);
   }
 });
 async function closeRevokedStreams() {
@@ -344,7 +364,8 @@ function openStream(request, response, session) {
   const stream = {
     response,
     userId: session.user_id,
-    tokenHash: session.token_hash
+    tokenHash: session.token_hash,
+    seq: goals.currentSeq()
   };
   const mine = [...streams].filter(item => item.userId === session.user_id);
   if (mine.length >= 6) {
@@ -353,7 +374,7 @@ function openStream(request, response, session) {
   }
   streams.add(stream);
   response.write(`retry: 4000\nevent: hello\ndata: ${JSON.stringify({
-    seq: goals.currentSeq(),
+    seq: stream.seq,
     online: online()
   })}\n\n`);
   request.on('close', () => {
@@ -378,10 +399,7 @@ const heartbeat = setInterval(async () => {
     const row = await database.one('SELECT value FROM event_clock WHERE id=1');
     if (row.value > lastBroadcastSeq) {
       goals.invalidate();
-      lastBroadcastSeq = row.value;
-      broadcast('seq', {
-        seq: row.value
-      });
+      scheduleSeqBroadcast(row.value, true);
     }
   } catch {
     console.error('实时连接检查暂时失败，将自动重试。');
@@ -542,7 +560,7 @@ async function api(request, response, pathname) {
       limit: params.get('limit') || 30,
       goalId: params.get('goal') || null,
       subtree: params.get('subtree') === '1',
-      filter: ['all', 'mine', 'team', 'help', 'new'].includes(params.get('filter')) ? params.get('filter') : 'all',
+      filter: ['all', 'focus', 'mine', 'team', 'help', 'new'].includes(params.get('filter')) ? params.get('filter') : 'all',
       personId: params.get('person') ? Number(params.get('person')) : null,
       month: params.get('month'),
       eventSeq: params.get('event')
@@ -594,6 +612,15 @@ async function api(request, response, pathname) {
   if (voidMatch && method === 'POST') return mutate(async body => await goals.voidCheckin(user, voidMatch[1], body));
   const rewriteMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/rewrite$/);
   if (rewriteMatch && method === 'POST') return mutate(async body => await goals.rewriteCheckin(user, rewriteMatch[1], body));
+  const recognizeMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/recognize$/);
+  if (recognizeMatch && method === 'POST') return mutate(async body => await goals.recognizeCheckin(user, recognizeMatch[1], body));
+  const reviewMatch = pathname.match(/^\/api\/reviews\/(\d+)$/);
+  if (reviewMatch && method === 'GET') return send(response, 200, await goals.periodSnapshot(user, Number(reviewMatch[1]), { month: query(request).get('month') }));
+  if (reviewMatch && method === 'PUT') return mutate(async body => {
+    const result = await goals.savePeriodReview(user, Number(reviewMatch[1]), body);
+    await audit(user.id, 'review.save', `${reviewMatch[1]}:${result.period}`);
+    return result;
+  });
   const cheerMatch = pathname.match(/^\/api\/events\/(\d+)\/cheer$/);
   if (cheerMatch && method === 'POST') {
     await readBody(request);
@@ -625,6 +652,11 @@ async function api(request, response, pathname) {
       users: allUsers().map(member => adminUser(member, owned)),
       directoryInitialization: JSON.parse(readMeta('directoryInitialization') || 'null')
     });
+  }
+  const openGoalsMatch = pathname.match(/^\/api\/admin\/users\/(\d+)\/open-goals$/);
+  if (openGoalsMatch && method === 'GET') {
+    requireOwner(user);
+    return send(response, 200, await goals.openGoalsForUser(user, Number(openGoalsMatch[1])));
   }
   const handoverMatch = pathname.match(/^\/api\/admin\/users\/(\d+)\/handover$/);
   if (handoverMatch && method === 'POST') {
@@ -797,7 +829,7 @@ const handle = async (request, response) => {
         const body = request.method === 'GET' ? {} : await readBody(request);
         if (/^\/api\/(users|departments|settings|setup|admin|account)/.test(pathname)) lock = 'organization';else {
           let target = pathname.match(/^\/api\/goals\/([^/]+)/)?.[1] || body.parentId;
-          const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/(?:void|rewrite)/);
+          const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/(?:void|rewrite|recognize)/);
           if (checkin) target = (await database.one('SELECT goal_id FROM checkins WHERE id=?', checkin[1]))?.goal_id;
           const event = pathname.match(/^\/api\/events\/(\d+)\/(?:cheer|reaction)/);
           if (event) {
@@ -887,7 +919,7 @@ const handle = async (request, response) => {
 let simulator = null;
 if (DEMO_LIVE) simulator = require('./lib/demo.cjs').startSimulator({ db: database, goals, transaction, userById, today });
 async function close() {
-  simulator?.stop(); clearInterval(heartbeat); clearTimeout(presenceTimer);
+  simulator?.stop(); clearInterval(heartbeat); clearTimeout(presenceTimer); clearTimeout(seqTimer);
   for (const stream of streams) stream.response.end();
   await stopListening(); await database.close();
 }

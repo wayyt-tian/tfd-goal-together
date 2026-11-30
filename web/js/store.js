@@ -6,7 +6,8 @@ const listeners = new Set();
 export const store = {
   ready: false, me: null, access: null, settings: null, today: '', month: '', seq: 0, lastSeenSeq: 0, lastSeenAt: null, onboarded: true,
   mode: 'formal', availableModes: [], demo: false, demoLive: false, people: new Map(), departments: [], goals: new Map(), kids: new Map(),
-  online: 0, live: 'connecting', version: 0, recent: new Map(), feed: [], cheers: new Map(), cheersReceived: [], notificationsUnread: 0, migration: null, directoryInitialization: null
+  online: 0, live: 'connecting', version: 0, recent: new Map(), feed: [], cheers: new Map(), cheersReceived: [], notificationsUnread: 0,
+  inlineOpen: null, migration: null, directoryInitialization: null
 };
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -29,6 +30,7 @@ export function load(data) {
     lastSeenSeq: data.lastSeenSeq, lastSeenAt: data.lastSeenAt, onboarded: data.onboarded, mode: data.mode, availableModes: data.availableModes || [], demo: data.demo, demoLive: data.demoLive,
     cheersReceived: data.cheersReceived || [], notificationsUnread: data.notificationsUnread || 0, migration: data.migration || null, directoryInitialization: data.directoryInitialization || null
   });
+  store.reviewUpdates = [];
   store.people = new Map(data.people.map(person => [person.id, person]));
   store.departments = data.departments;
   store.goals = new Map(data.goals.map(goal => [goal.id, goal]));
@@ -48,7 +50,7 @@ export function applyDelta(delta) {
   if (delta.reload) return reload();
   const unreadChanged = delta.notificationsUnread !== undefined && delta.notificationsUnread !== store.notificationsUnread;
   if (delta.notificationsUnread !== undefined) store.notificationsUnread = delta.notificationsUnread;
-  if (delta.seq <= store.seq && !delta.goals?.length && !delta.events?.length) {
+  if (delta.seq <= store.seq && !delta.goals?.length && !delta.events?.length && !delta.reviewUpdates?.length) {
     if (unreadChanged) changed('notifications');
     return;
   }
@@ -60,7 +62,7 @@ export function applyDelta(delta) {
     if (previous?.parentId) affectedParents.add(previous.parentId);
     if (goal.parentId) affectedParents.add(goal.parentId);
     store.goals.set(goal.id, goal);
-    if (!previous || previous.stat?.value !== goal.stat?.value || previous.stat?.status !== goal.stat?.status || previous.title !== goal.title || previous.doneAt !== goal.doneAt) store.recent.set(goal.id, at);
+    if (!previous || previous.stat?.value !== goal.stat?.value || previous.stat?.status !== goal.stat?.status || previous.stat?.confidence !== goal.stat?.confidence || previous.stat?.blocker !== goal.stat?.blocker || previous.title !== goal.title || previous.doneAt !== goal.doneAt) store.recent.set(goal.id, at);
   }
   for (const id of delta.removed || []) {
     const previous = store.goals.get(id);
@@ -70,10 +72,11 @@ export function applyDelta(delta) {
   const previousSeq = store.seq;
   store.seq = Math.max(store.seq, delta.seq);
   store.updatedEvents = delta.events || [];
+  store.reviewUpdates = delta.reviewUpdates || [];
   if (delta.events?.length) {
     const known = new Set(store.feed.map(event => event.seq));
     const fresh = delta.events.filter(event => event.seq > previousSeq && !known.has(event.seq)).map(event => ({ ...event, fresh: at }));
-    // 表情变化更新原评论的同一条动态，不能只合并新游标。
+    // 表情变化或贡献确认更新原评论的同一条动态，不能只合并新游标。
     const merged = new Map(store.feed.map(event => [event.seq, event]));
     for (const event of delta.events) merged.set(event.seq, { ...event, fresh: merged.get(event.seq)?.fresh || (event.seq > previousSeq && !known.has(event.seq) ? at : undefined) });
     store.feed = [...merged.values()].sort((a, b) => b.seq - a.seq).slice(0, 300);
@@ -82,8 +85,8 @@ export function applyDelta(delta) {
   const kids = new Map(store.kids);
   for (const parentId of affectedParents) {
     const list = [...store.goals.values()].filter(goal => goal.parentId === parentId);
-    list.sort((a,b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
-    if (list.length) kids.set(parentId,list); else kids.delete(parentId);
+    list.sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
+    if (list.length) kids.set(parentId, list); else kids.delete(parentId);
   }
   store.kids = kids;
   changed('delta');
@@ -114,6 +117,7 @@ export async function mutate(method, url, body) {
 
 export function setLive(state) { if (store.live !== state) { store.live = state; changed('live'); } }
 export function setOnline(count) { if (store.online !== count) { store.online = count; changed('live'); } }
+export function setInlineOpen(goalId) { store.inlineOpen = store.inlineOpen === goalId ? null : goalId; changed('ui'); }
 export function touchFeed(seq, patch) {
   const item = store.feed.find(event => event.seq === seq);
   if (item) { Object.assign(item, patch); changed('feed'); }
@@ -163,8 +167,33 @@ export function isMember(g) { return g.memberIds.includes(store.me.id); }
 export const isAdmin = () => store.access?.role === 'admin';
 export const isLead = () => store.access?.role === 'lead' || store.access?.role === 'admin';
 export function teamSet() { return new Set(store.access.teamIds); }
+export function collaboratorIds(goalId = null) {
+  const ids = new Set();
+  if (goalId) {
+    const g = store.goals.get(goalId);
+    if (g) {
+      ids.add(g.ownerId);
+      for (const m of g.memberIds) ids.add(m);
+      for (const a of ancestors(g)) ids.add(a.ownerId);
+    }
+  }
+  for (const g of periodGoals()) {
+    if (g.ownerId === store.me?.id || g.memberIds.includes(store.me?.id)) {
+      ids.add(g.ownerId);
+      for (const m of g.memberIds) ids.add(m);
+    }
+  }
+  if (store.me?.managerId) ids.add(store.me.managerId);
+  ids.delete(store.me?.id);
+  return ids;
+}
 export function departmentName(id) { return id === null || id === undefined ? '公司直属' : store.departments.find(d => d.id === id)?.name || '未分配部门'; }
 export function isRecent(id, ms = 4000) { const at = store.recent.get(id); return at && Date.now() - at < ms; }
 
 export const hasCapability = value => store.access?.capabilities?.includes(value) || false;
 export const canManageSettings = () => hasCapability('members.manage');
+export const canAccessReview = userId => {
+  if (!store.me) return false;
+  if (store.access?.managementRole === 'system_admin') return false;
+  return userId === store.me.id || isAdmin() || teamSet().has(userId);
+};

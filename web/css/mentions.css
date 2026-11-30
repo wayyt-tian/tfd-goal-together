@@ -19,7 +19,7 @@
 .mention-status { padding: 14px 6px; color: var(--muted); font-size: 13px; }
 .mention-status.error, .reply-error { color: #B42328; }
 .mention-text { color: #A53A0C; font-weight: 600; background: var(--brand-soft); border-radius: 4px; padding: 1px 2px; overflow-wrap: anywhere; }
-.event-feedback { margin-top: 10px; }
+.event-feedback { align-self: stretch; width: 100%; margin-top: 10px; }
 .event-feedback-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .reaction-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .reaction-result { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; max-width: 100%; padding: 4px 9px; color: var(--ink-2); background: var(--cream); border: 1px solid var(--line); border-radius: 999px; font-size: 12px; line-height: 1.4; }

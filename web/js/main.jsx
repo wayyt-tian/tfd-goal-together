@@ -1,9 +1,7 @@
-import { Ui, joinNodes, renderInto } from "./react-runtime.jsx";
-import { setActionDispatcher } from "./react-runtime.jsx";
-// 入口：启动 → 判断登录 → 外壳 + 路由 → 实时连接。页面渲染为字符串，再用轻量对比只改变化的部分，
-// 这样实时数据进来时，进度条会平滑地“长”过去，输入框和展开状态也不会被打断。
+import { Ui, joinNodes, renderInto, setActionDispatcher } from "./react-runtime.jsx";
+// 入口：启动 → 判断登录 → 外壳 + 路由 → 实时连接。
 import { get, post, setCsrf, connectLive } from "./api.js";
-import { store, subscribe, load, sync, setLive, setOnline, setCheer, person, goal as getGoal, isAdmin, isLead, isMine, isMember, teamSet, canManageSettings, periodTreeIds } from "./store.js";
+import { store, subscribe, load, sync, setLive, setOnline, setCheer, setInlineOpen, person, goal as getGoal, isAdmin, isLead, isMine, isMember, teamSet, canManageSettings, canAccessReview, periodTreeIds } from "./store.js";
 import { validMonth, shiftMonth } from './period.js';
 import { monthFilter } from './month-filter.jsx';
 import { esc, icon, avatar, toast, celebrate, $, sheet } from "./ui.jsx";
@@ -12,13 +10,9 @@ import { leaveMode } from "./modes.jsx";
 import { renderAuth } from "./views/auth.jsx";
 import home from "./views/home.jsx";
 import map from "./views/map.jsx";
-
-
-
-
-
-
 import { feedSeed } from "./views/feed.jsx";
+import { NotificationCenter, openNotificationCenter } from "./notifications.jsx";
+
 const app = document.getElementById('app');
 const VIEWS = { home, map };
 const lazyViews = {
@@ -45,15 +39,11 @@ function parseRoute() {
   const parts = path.split('/').filter(Boolean);
   if (!parts.length) return {
     name: 'home',
-    params: {
-      query
-    }
+    params: { query }
   };
   if (parts[0] === 'map') return {
     name: 'map',
-    params: {
-      query
-    }
+    params: { query }
   };
   if (parts[0] === 'g' && parts[1]) return {
     name: 'goal',
@@ -65,30 +55,25 @@ function parseRoute() {
   };
   if (parts[0] === 'team' && isLead()) return {
     name: 'team',
-    params: {
-      query
-    }
+    params: { query }
   };
   if (parts[0] === 'p' && parts[1]) return {
     name: 'person',
     params: {
       id: Number(parts[1]),
+      tab: parts[2] || query.tab || 'goals',
       query
     }
   };
   if (parts[0] === 'pulse') return {
     name: 'pulse',
-    params: {
-      query
-    }
+    params: { query }
   };
   if (parts[0] === 'me' && parts[1] === 'records') return {
     name: 'records',
-    params: {
-      query
-    }
+    params: { query }
   };
-  if (parts[0] === 'account') return {name:'account',params:{query}};
+  if (parts[0] === 'account') return { name: 'account', params: { query } };
   if (parts[0] === 'admin' && canManageSettings()) return {
     name: 'admin',
     params: {
@@ -98,9 +83,7 @@ function parseRoute() {
   };
   return {
     name: 'home',
-    params: {
-      query
-    }
+    params: { query }
   };
 }
 export const navigate = hash => {
@@ -145,7 +128,7 @@ async function route() {
   const sameView = next.name === current.name && JSON.stringify(next.params) === JSON.stringify(current.params);
   if (sameView) return schedulePaint();
   const sameScreen = next.name === current.name && next.params.id === current.params.id;
-  if (current.name && VIEWS[current.name].leave) VIEWS[current.name].leave();
+  if (current.name && VIEWS[current.name].leave && !sameScreen) VIEWS[current.name].leave();
   current = next;
   if (previousMonth !== store.month) feedSeed().then(() => schedulePaint());
   if (next.name === 'pulse') {
@@ -166,28 +149,31 @@ function liveText() {
   return '连接中…';
 }
 function roleLabel() {
-  return isAdmin() ? '公司负责人' : store.access?.managementRole==='system_admin' ? '系统管理员' : isLead() ? '业务负责人' : '成员';
+  return isAdmin() ? '公司负责人' : store.access?.managementRole === 'system_admin' ? '系统管理员' : isLead() ? '业务负责人' : '成员';
 }
 function shellHtml() {
   const me = person(store.me.id);
-  return <>{"\n  "}<Ui as="header" className={"topbar"}><Ui as="div" className={"topbar-inner"}>{"\n    "}<Ui as="a" className={"brand"} href={"#/"} aria-label={"锅气家族 · 回到我的"}><Ui as="img" src={"/assets/brand/guoqi-logo-sm.webp"} alt={"锅气家族"} width={"126"} height={"32"} /><Ui as="span" className={"brand-sub"}>{"目标共创台"}</Ui></Ui>{"\n    "}<Ui as="nav" className={"nav"} aria-label={"主导航"} data-nav={""} />{"\n    "}<Ui as="div" className={"top-tools"}>{"\n      "}<Ui as="a" className={"live"} href={"#/pulse"} data-live={""} title={"新进展会自动出现，不用刷新"} />{"\n      "}<Ui as="button" type={"button"} className={"btn primary sm new-btn"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}<Ui as="span">{"新建"}</Ui></Ui>{"\n      "}<Ui as="details" className={"menu me-menu"} data-keep={""}>{"\n        "}<Ui as="summary" aria-label={"我的账号"}>{avatar(store.me.id, 'md')}</Ui>{"\n        "}<Ui as="div" className={"menu-pop"}>{"\n          "}<Ui as="div" className={"menu-head"}>{avatar(store.me.id, 'lg')}<Ui as="div"><Ui as="b">{esc(me.name)}</Ui><Ui as="small">{esc(me.title || me.dept)}{" · "}{roleLabel()}</Ui></Ui></Ui>{"\n          "}<Ui as="a" href={`#/p/${store.me.id}`}>{icon('user-round')}{"我的主页"}</Ui>{"\n          "}<Ui as="a" href={"#/account"}>{icon('lock')}{"账户设置"}</Ui><Ui as="a" href={"#/me/records"}>{icon('history')}{"我记过的进展"}</Ui>{"\n          "}{canManageSettings() ? <Ui as="a" href={"#/admin"}>{icon('settings')}{"设置与成员"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"help"}>{icon('lightbulb')}{"怎么用"}</Ui>{"\n          "}{store.availableModes?.length>1 ? <Ui as="button" type={"button"} data-act={"switch-mode"}>{icon('refresh-cw')}{store.demo?'切换到正式使用':'体验演示'}</Ui>:null}{store.demo ? <Ui as="button" type={"button"} data-act={"switch-persona"}>{icon('refresh-cw')}{"换一个演示身份"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"logout"}>{icon('log-out')}{"退出登录"}</Ui>{"\n        "}</Ui>{"\n      "}</Ui>{"\n    "}</Ui>{"\n  "}</Ui></Ui>{"\n  "}{store.demo ? <Ui as="div" className={"demo-ribbon"}>{icon('sparkles')}{"演示模式：人物和数字都是虚构的"}{store.demoLive ? '，系统会模拟同事实时更新' : ''}{" "}<Ui as="button" type={"button"} className={"link"} data-act={"switch-persona"}>{"换个身份看看"}</Ui></Ui> : ''}{"\n  "}<Ui as="div" className="month-filter-wrap" data-period="" hidden={true} /><Ui as="main" id={"main"} tabIndex={"-1"} />{"\n  "}<Ui as="nav" className={"tabbar"} aria-label={"底部导航"} data-tabbar={""} />{"\n  "}<Ui as="button" type={"button"} className={"fab"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}</Ui></>;
+  const showReview = canAccessReview(store.me.id) && store.access?.managementRole !== 'system_admin';
+  return <>{"\n  "}<Ui as="header" className={"topbar"}><Ui as="div" className={"topbar-inner"}>{"\n    "}<Ui as="a" className={"brand"} href={"#/"} aria-label={"锅气家族 · 回到我的"}><Ui as="img" src={"/assets/brand/guoqi-logo-sm.webp"} alt={"锅气家族"} width={"126"} height={"32"} /><Ui as="span" className={"brand-sub"}>{"目标共创台"}</Ui></Ui>{"\n    "}<Ui as="nav" className={"nav"} aria-label={"主导航"} data-nav={""} />{"\n    "}<Ui as="div" className={"top-tools"}>{"\n      "}<Ui as="a" className={"live"} href={"#/pulse"} data-live={""} title={"新进展会自动出现，不用刷新"} />{"\n      "}<Ui as="div" className={"notif-anchor"} data-notif-center={""} />{"\n      "}<Ui as="button" type={"button"} className={"btn primary sm new-btn"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}<Ui as="span">{"新建"}</Ui></Ui>{"\n      "}<Ui as="details" className={"menu me-menu"} data-keep={""}>{"\n        "}<Ui as="summary" aria-label={"我的账号"}>{avatar(store.me.id, 'md')}</Ui>{"\n        "}<Ui as="div" className={"menu-pop"}>{"\n          "}<Ui as="div" className={"menu-head"}>{avatar(store.me.id, 'lg')}<Ui as="div"><Ui as="b">{esc(me.name)}</Ui><Ui as="small">{esc(me.title || me.dept)}{" · "}{roleLabel()}</Ui></Ui></Ui>{"\n          "}<Ui as="a" href={`#/p/${store.me.id}`}>{icon('user-round')}{"我的主页"}</Ui>{"\n          "}{showReview ? <Ui as="a" href={`#/p/${store.me.id}/review`}>{icon('trophy')}{"周期成果快照"}</Ui> : null}{"\n          "}<Ui as="a" href={"#/me/records"}>{icon('history')}{"我记过的进展"}</Ui>{"\n          "}<Ui as="a" href={"#/account"}>{icon('lock')}{"账户设置"}</Ui>{"\n          "}{canManageSettings() ? <Ui as="a" href={"#/admin"}>{icon('settings')}{"设置与成员"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"help"}>{icon('lightbulb')}{"怎么用"}</Ui>{"\n          "}{store.availableModes?.length > 1 ? <Ui as="button" type={"button"} data-act={"switch-mode"}>{icon('refresh-cw')}{store.demo ? '切换到正式使用' : '体验演示'}</Ui> : null}{store.demo ? <Ui as="button" type={"button"} data-act={"switch-persona"}>{icon('refresh-cw')}{"换一个演示身份"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"logout"}>{icon('log-out')}{"退出登录"}</Ui>{"\n        "}</Ui>{"\n      "}</Ui>{"\n    "}</Ui>{"\n  "}</Ui></Ui>{"\n  "}{store.demo ? <Ui as="div" className={"demo-ribbon"}>{icon('sparkles')}{"演示模式：人物和数字都是虚构的"}{store.demoLive ? '，系统会模拟同事实时更新' : ''}{" "}<Ui as="button" type={"button"} className={"link"} data-act={"switch-persona"}>{"换个身份看看"}</Ui></Ui> : ''}{"\n  "}<Ui as="div" className="month-filter-wrap" data-period="" hidden={true} /><Ui as="main" id={"main"} tabIndex={"-1"} />{"\n  "}<Ui as="nav" className={"tabbar"} aria-label={"底部导航"} data-tabbar={""} />{"\n  "}<Ui as="button" type={"button"} className={"fab"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}</Ui></>;
 }
 function navHtml(mobile) {
   return [joinNodes(NAV().map(([name, href, ic, label]) => {
     const on = current.name === name || name === 'map' && current.name === 'goal' || name === 'team' && current.name === 'person' && current.params.id !== store.me.id;
-    const count = name === 'home' ? store.notificationsUnread : name === 'pulse' && current.name !== 'pulse' ? pulseBadge : 0;
-    const badge = count > 0 ? <Ui as="em" className={"badge"} aria-label={name === 'home' ? `${count} 条未读提及与反馈` : `${count} 条新动态`}>{count > 99 ? '99+' : count}</Ui> : '';
+    const count = name === 'pulse' && current.name !== 'pulse' ? pulseBadge : 0;
+    const badge = count > 0 ? <Ui as="em" className={"badge"} aria-label={`${count} 条新动态`}>{count > 99 ? '99+' : count}</Ui> : '';
     return <Ui as="a" href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>{icon(ic)}<Ui as="span">{label}</Ui>{badge}</Ui>;
   }), ''), mobile ? '' : ''];
 }
 function paintChrome() {
   const nav = $('[data-nav]'),
     tab = $('[data-tabbar]'),
-    live = $('[data-live]');
+    live = $('[data-live]'),
+    notif = $('[data-notif-center]');
   if (nav) morph(nav, navHtml(false));
   if (tab) morph(tab, navHtml(true));
   if (live) live.setAttribute("aria-label", liveText());
   if (live) morph(live, <><Ui as="i" className={`live-dot ${store.live}`} /><Ui as="span">{liveText()}</Ui></>);
+  if (notif) morph(notif, <NotificationCenter userId={store.me.id} revision={store.seq} unread={store.notificationsUnread || 0} />);
   const period = $('[data-period]');
   if (!period) return;
   period.hidden = !MONTH_VIEWS.has(current.name);
@@ -205,7 +191,6 @@ function paint(fresh) {
   if (!shellReady) return;
   paintChrome();
   const view = VIEWS[current.name];
-  // 首次直达按需加载页面时，动态和实时连接可能先返回；等路由加载完成再绘制内容。
   if (!view) return;
   const main = $('#main');
   const html = view.render(current.params, ctx);
@@ -252,11 +237,14 @@ function notify(events) {
     const actor = esc(person(e.actorId).name);
     const g = getGoal(e.goalId);
     const title = esc(e.data?.title || g?.title || '');
-    if (e.type === 'goal.achieved' && g && (related(g) || !g.parentId)) celebrate(`「${title}」达成啦！`);else if (e.type === 'checkin.created' && e.data?.signal === 'help' && g && (isMine(g) || teamSet().has(g.ownerId) || teamSet().has(e.actorId))) toast(`${actor} 在「${title}」上需要支持`, 'help', {
+    if (e.type === 'goal.achieved' && g && (related(g) || !g.parentId)) celebrate(`「${title}」达成啦！`);
+    else if (e.type === 'checkin.created' && (e.data?.signal === 'help' || e.data?.confidence === 'low' || e.data?.askUserId === store.me.id) && g && (e.data?.askUserId === store.me.id || isMine(g) || teamSet().has(g.ownerId) || teamSet().has(e.actorId))) toast(`${actor} 在「${title}」上需要支持${e.data?.blocker ? '：' + esc(e.data.blocker) : ''}`, 'help', {
       ms: 5200
-    });else if (['goal.created', 'goal.split'].includes(e.type) && (e.data?.ownerIds || []).includes(store.me.id)) toast(`${actor} 邀请你负责「${title}」`, 'ok', {
+    });
+    else if (['goal.created', 'goal.split'].includes(e.type) && (e.data?.ownerIds || []).includes(store.me.id)) toast(`${actor} 邀请你负责「${title}」`, 'ok', {
       ms: 5200
-    });else if (e.type === 'member.joined' && g && isMine(g)) toast(`${actor} 加入了你的「${title}」`, 'ok');
+    });
+    else if (e.type === 'member.joined' && g && isMine(g)) toast(`${actor} 加入了你的「${title}」`, 'ok');
   }
 }
 let shellSignature = '';
@@ -297,6 +285,8 @@ const ACTIONS = {
       kind: el.dataset.kind || null
     });
   },
+  'open-notifications': el => openNotificationCenter(el.dataset.filter || null),
+  'inline-checkin': el => setInlineOpen(el.dataset.id),
   checkin: el => openCheckin(el.dataset.id),
   comment: el => openCheckin(el.dataset.id, {
     comment: true
@@ -318,7 +308,7 @@ const ACTIONS = {
     location.hash = '';
     location.reload();
   },
-  'switch-mode': () => leaveMode(store.demo?'formal':'demo'),
+  'switch-mode': () => leaveMode(store.demo ? 'formal' : 'demo'),
   'switch-persona': async () => {
     try {
       await post('/api/logout', {});
@@ -357,7 +347,7 @@ function openHelp() {
   sheet({
     title: '三句话学会用',
     subtitle: '不需要培训，按下面的节奏来就好',
-    body: <><Ui as="ol" className={"help-steps"}>{"\n      "}<Ui as="li">{icon('house')}<Ui as="div"><Ui as="b">{"“我的”是你的起点"}</Ui><Ui as="p">{"你负责的、你参与的、你自己发起的目标都在这里，每张卡片上方写着它属于哪个公司目标。"}</Ui></Ui></Ui>{"\n      "}<Ui as="li">{icon('pencil')}<Ui as="div"><Ui as="b">{"有进展就“记一笔”"}</Ui><Ui as="p">{"只填这次新增的数字，一句话说明可写可不写；系统自动累加，并实时汇总到上一级。遇到卡点选“需要支持”。"}</Ui></Ui></Ui>{"\n      "}<Ui as="li">{icon('git-fork')}<Ui as="div"><Ui as="b">{"想到好点子就“新建”"}</Ui><Ui as="p">{"可以挂在任何你参与的目标下面作为新的关键路径，也可以作为自主目标。上级和同事会实时看到。"}</Ui></Ui></Ui>{"\n    "}</Ui>{"\n    "}<Ui as="div" className={"legend"}><Ui as="b">{"颜色怎么读"}</Ui><Ui as="p"><Ui as="span" className={"chip tone-ok sm"}>{icon('sun')}{"顺利"}</Ui>{" 进度跟上了时间\u3000"}<Ui as="span" className={"chip tone-watch sm"}>{icon('hourglass')}{"稍慢"}</Ui>{" 比时间慢一点\u3000"}<Ui as="span" className={"chip tone-risk sm"}>{icon('triangle-alert')}{"落后"}</Ui>{" 需要一起想办法"}</Ui>{"\n    "}<Ui as="p">{"进度条上的小竖线是“时间已经过去多少”，填充超过竖线就是跑在前面。开始后的前 3 天不会显示落后。"}</Ui></Ui></>,
+    body: <><Ui as="ol" className={"help-steps"}>{"\n      "}<Ui as="li">{icon('house')}<Ui as="div"><Ui as="b">{"“我的”是你的起点"}</Ui><Ui as="p">{"你负责的、参与的、自主发起的目标都在这里，顶上清晰展示所支撑的公司北极星与护栏要求。"}</Ui></Ui></Ui>{"\n      "}<Ui as="li">{icon('zap')}<Ui as="div"><Ui as="b">{"卡片“记进展”两步更新"}</Ui><Ui as="p">{"直接填入新增数字与周度信心；蓄水期可标“有把握”校准节奏，遇卡点标“遇阻碍”一键请求支持。"}</Ui></Ui></Ui>{"\n      "}<Ui as="li">{icon('git-fork')}<Ui as="div"><Ui as="b">{"计入上级总额 + 支撑指标"}</Ui><Ui as="p">{"同单位子目标默认加进上级总额；不同单位的过程指标（如转化率、新客数）或关键动作单独看完成率。"}</Ui></Ui></Ui>{"\n    "}</Ui>{"\n    "}<Ui as="div" className={"legend"}><Ui as="b">{"状态与标签怎么读"}</Ui><Ui as="p"><Ui as="span" className={"chip tone-ok sm"}>{icon('sun')}{"顺利"}</Ui>{" 进度或信心达标\u3000"}<Ui as="span" className={"chip tone-watch sm"}>{icon('hourglass')}{"稍慢"}</Ui>{" 需盯紧节奏\u3000"}<Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{"遇阻碍"}</Ui>{" 已披露卡点求援"}</Ui>{"\n    "}<Ui as="p"><Ui as="span" className={"chip tone-stretch sm"}>{icon('zap')}{"挑战突破"}</Ui>{" 鼓励冲刺高难度目标（70%+ 即高价值突破），与底线承诺目标清晰区分。"}</Ui></Ui></>,
     footer: <Ui as="button" type={"button"} className={"btn primary"} data-close={""}>{"知道了"}</Ui>,
     // 打开帮助前账号菜单已收起，关闭时回到仍可见的头像入口。
     onClose: () => $('.me-menu > summary')?.focus({ preventScroll: true })
@@ -412,7 +402,7 @@ addEventListener('hashchange', () => {
 });
 setInterval(() => {
   if (shellReady && document.visibilityState === 'visible') schedulePaint();
-}, 30000); // 让“几分钟前”保持新鲜
+}, 30000);
 
 async function boot() {
   try {

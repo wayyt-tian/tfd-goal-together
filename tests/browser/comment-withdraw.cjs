@@ -39,11 +39,17 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
     return page;
   }
   async function goalPage(page) {
+    if (await page.locator('.notifications').count() > 0) {
+      await page.locator('.notif-close').click();
+    }
     await page.goto(`${server.origin}/#/g/${ids.goal}/feed?month=2026-11`);
     await expect(page.locator('.comment-box')).toBeVisible();
   }
   async function homePage(page) {
     await page.goto(`${server.origin}/#/?month=2026-11`);
+    if (await page.locator('.notifications').count() === 0) {
+      await page.locator('[data-notif-toggle]').click();
+    }
     await expect(page.locator('.notifications')).toBeVisible();
   }
   async function assertPlaceholder(page, event, hiddenNote, own) {
@@ -129,6 +135,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         const received = (await get('colleague', '/api/notifications')).items.find(entry => entry.kind === 'mention' && entry.event.seq === original.seq);
         assert.ok(received);
         originalNoticeId = received.id;
+        await homePage(pageB);
         await expect(notice(pageB, originalNoticeId)).toBeVisible();
         await goalPage(pageB);
         await expect(item(pageB, original).locator('blockquote')).toHaveText(originalNote);
@@ -245,6 +252,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await expect(item(pageA, reposted).locator('blockquote')).toHaveText(reposted.data.note);
         const fresh = (await get('colleague', '/api/notifications')).items.find(entry => entry.event.seq === reposted.seq);
         assert.ok(fresh, '撤回后重发重新产生提及通知');
+        if (await pageB.locator('.notifications').count() === 0) await pageB.locator('[data-notif-toggle]').click();
         await expect(notice(pageB, fresh.id)).toContainText(reposted.data.note);
         for (const page of [pageA, pageB]) {
           await goalPage(page);

@@ -1,10 +1,11 @@
-import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
-// 动态：整个组织的“呼吸”。新进展会从顶部滑进来，点赞和回复都在原地完成。
+import { Ui, joinNodes } from "../react-runtime.jsx";
+// 动态与节奏洞察：支持“与我及阻塞”高信噪比聚焦筛选，协作确认与回复都在原地完成。
 import { get, getEventHead } from "../api.js";
 import { store, isLead, eventMatchesMonth } from "../store.js";
 import { icon } from "../ui.jsx";
 import { grouped } from "./feed.jsx";
 import { assistantCard } from "./insights.jsx";
+
 const s = {
   filter: 'all', month: null, active: false, items: [], next: null,
   loaded: false, loadingMore: false, error: '', timer: null, token: 0
@@ -17,7 +18,14 @@ function reset() {
   s.loadingMore = false;
   s.error = '';
 }
-const FILTERS = () => [['all', '全部'], ['mine', '和我有关'], ...(isLead() ? [['team', '我的团队']] : []), ['help', '需要支持'], ['new', '新目标']];
+const FILTERS = () => [
+  ['all', '全部'],
+  ['focus', '与我及阻塞'],
+  ['mine', '和我有关'],
+  ...(isLead() ? [['team', '我的团队']] : []),
+  ['help', '需要支持'],
+  ['new', '新目标']
+];
 async function load(ctx, { merge = false } = {}) {
   const token = ++s.token;
   const month = s.month, filter = s.filter;
@@ -75,9 +83,9 @@ export default {
   },
   render() {
     const items = s.items.filter(event => eventMatchesMonth(event));
-    return <Ui as="div" className={"page pulse"}>{"\n      "}<Ui as="header" className={"page-head"}><Ui as="div"><Ui as="h1">{"动态"}</Ui><Ui as="p" className={"lead"}>{"大家的进展、新目标和求助会实时出现在这里。点 "}{icon('heart', 'inline')}{" 给同事鼓劲，点“回复”直接说一句。"}</Ui></Ui>{"\n        "}<Ui as="div" className={`live-chip ${store.live}`}><Ui as="i" className={`live-dot ${store.live}`} />{store.live === 'live' ? '实时' : '重连中'}</Ui></Ui>{"\n      "}{assistantCard({
+    return <Ui as="div" className={"page pulse"}>{"\n      "}<Ui as="header" className={"page-head"}><Ui as="div"><Ui as="h1">{"动态"}</Ui><Ui as="p" className={"lead"}>{"团队进展、阻塞求援与里程碑实时汇聚。可切“与我及阻塞”过滤日常噪音，或为协作者确认贡献。"}</Ui></Ui>{"\n        "}<Ui as="div" className={`live-chip ${store.live}`}><Ui as="i" className={`live-dot ${store.live}`} />{store.live === 'live' ? '实时' : '重连中'}</Ui></Ui>{"\n      "}{assistantCard({
         limit: 5
-      })}{"\n      "}<Ui as="div" className={"chips sticky-chips"}>{joinNodes(FILTERS().map(([k, l]) => <Ui as="button" type={"button"} className={`chip-btn${s.filter === k ? ' on' : ''}`} data-act={"pulse-filter"} data-filter={k}>{l}</Ui>), '')}</Ui>{"\n      "}<Ui as="div" className={"feed"} data-key={`feed-${s.month}-${s.filter}`} key={`feed-${s.month}-${s.filter}`}>{!s.loaded ? <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载动态…"}</Ui> : items.length ? grouped(items) : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{s.error ? `动态加载失败：${s.error}` : s.filter === 'help' ? '所选月份的目标暂时没有求助动态。' : '所选月份的目标还没有相关动态，可以切换月份查看。'}</Ui></Ui>}</Ui>{"\n      "}{s.next ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"pulse-more"} disabled={!!s.loadingMore}>{icon('chevron-down')}{"看更早的动态"}</Ui> : s.loaded && items.length ? <Ui as="p" className={"muted center small"}>{"没有更早的动态了"}</Ui> : ''}{"\n    "}</Ui>;
+      })}{"\n      "}<Ui as="div" className={"chips sticky-chips"}>{joinNodes(FILTERS().map(([k, l]) => <Ui as="button" type={"button"} className={`chip-btn${s.filter === k ? ' on' : ''}`} data-act={"pulse-filter"} data-filter={k}>{l}</Ui>), '')}</Ui>{"\n      "}<Ui as="div" className={"feed"} data-key={`feed-${s.month}-${s.filter}`} key={`feed-${s.month}-${s.filter}`}>{!s.loaded ? <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载动态…"}</Ui> : items.length ? grouped(items) : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{s.error ? `动态加载失败：${s.error}` : s.filter === 'help' ? '所选月份的目标暂时没有求助动态。' : '所选月份的目标还没有相关动态，可以切换筛选或月份查看。'}</Ui></Ui>}</Ui>{"\n      "}{s.next ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"pulse-more"} disabled={!!s.loadingMore}>{icon('chevron-down')}{"看更早的动态"}</Ui> : s.loaded && items.length ? <Ui as="p" className={"muted center small"}>{"没有更早的动态了"}</Ui> : ''}{"\n    "}</Ui>;
   },
   actions: {
     'pulse-filter': (el, e, ctx) => {

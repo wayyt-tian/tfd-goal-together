@@ -20,7 +20,6 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
   const coldLoadResults = [];
   const negativeProbe = process.env.GUOQI_PROBE_MISSING_VIEW_GUARD === '1';
   let pageA, pageB, commentId, commentSeq, mentionNote;
-  const notices = page => page.locator('.notifications');
   const noticeWith = (page, text) => page.locator('[data-notification-id]').filter({ hasText: text }).first();
   const call = server.rawCall;
   const get = async (who, route) => ok(await call(who, 'GET', route));
@@ -45,7 +44,20 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
     await page.waitForSelector('.page.home');
     return page;
   }
+  async function openNotices(page) {
+    if (await page.locator('.notifications').count() === 0) {
+      await page.locator('[data-notif-toggle]').click();
+    }
+    await expect(page.locator('.notifications')).toBeVisible();
+  }
+  async function closeNotices(page) {
+    if (await page.locator('.notifications').count() > 0) {
+      await page.locator('.notif-close').click();
+    }
+    await expect(page.locator('.notifications')).toHaveCount(0);
+  }
   async function gotoGoal(page, id, month = '2026-11') {
+    await closeNotices(page);
     await page.goto(`${server.origin}/#/g/${id}/feed?month=${month}`);
     await page.waitForSelector('.comment-box');
   }
@@ -79,7 +91,9 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
         pageA = await pageFor('owner');
         pageB = await pageFor('colleague');
-        await expect(notices(pageB)).toBeVisible();
+        await expect(pageB.locator('[data-notif-toggle]')).toBeVisible();
+        assert.equal(await pageB.locator('.page.home .notifications').count(), 0, '我的主画布不再常驻消息流卡片');
+        await openNotices(pageB);
       }],
       ['评论输入支持键盘选择 @ 同事，发送后原文高亮且对方实时收到通知', async () => {
         await gotoGoal(pageA, ids.current);
@@ -87,6 +101,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await chooseMention(pageA, editor);
         await editor.press('End');
         await editor.pressSequentially('样品已寄出，请留意查收。');
+        await expect(pageA.locator('[role=listbox]')).toHaveCount(0);
         mentionNote = await editor.inputValue();
         const responsePromise = pageA.waitForResponse(response => response.url().endsWith(`/api/goals/${ids.current}/checkins`) && response.request().method() === 'POST');
         await pageA.locator('.comment-box [data-act=send-comment]').click();
@@ -108,6 +123,8 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await expect(noticeWith(pageB, '十月样品资料已补齐')).toBeVisible();
         await expect(pageB.locator(`[data-key="gc-${ids.history}"]`)).toHaveCount(0);
         await pageB.reload();
+        await expect(pageB.locator('[data-notif-badge]')).toBeVisible();
+        await openNotices(pageB);
         await expect(noticeWith(pageB, '十月样品资料已补齐')).toBeVisible();
         await expect(noticeWith(pageB, mentionNote.trim())).toBeVisible();
         assert.equal(new URLSearchParams(new URL(pageB.url()).hash.split('?')[1]).get('month'), '2026-11');
@@ -133,6 +150,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         const source = (await get('colleague', `/api/events?event=${commentSeq}`)).items.find(event => event.seq === commentSeq);
         assert.ok(source.reactions.some(reaction => reaction.key === 'get' && reaction.userIds.includes(ids.colleague)));
         await pageA.goto(`${server.origin}/#/?month=2026-11`);
+        await openNotices(pageA);
         const resultNotice = noticeWith(pageA, mentionNote.trim());
         await expect(resultNotice.locator('.reaction-summary [data-reaction-result=get]')).toContainText(names.colleague);
         await expect(resultNotice.locator('[data-reaction-result]')).toHaveCount(1);
@@ -140,6 +158,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await expect(resultNotice).not.toContainText('加油');
         await expect(resultNotice).not.toContainText('OK');
         await pageB.reload();
+        await openNotices(pageB);
         await expect(noticeWith(pageB, mentionNote.trim()).locator('.reaction-summary [data-reaction-result=get]')).toContainText(names.colleague);
         await expect(noticeWith(pageB, mentionNote.trim()).locator('[data-reaction]')).toHaveCount(0);
       }],
@@ -167,6 +186,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await expect(noticeWith(pageA, mentionNote.trim()).locator('.reaction-summary [data-reaction-result=cheer]')).toContainText(names.colleague);
         await pageA.screenshot({ path: path.join(evidence, 'reaction-result-cheer-1366.png'), fullPage: false });
         await pageA.reload();
+        await openNotices(pageA);
         await expect(noticeWith(pageA, mentionNote.trim()).locator('.reaction-summary [data-reaction-result=cheer]')).toBeVisible();
         await gotoGoal(pageA, ids.current);
         const ownComment = pageA.locator(`[data-key="ev-${commentSeq}"]`);
@@ -174,13 +194,24 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await expect(ownComment.locator('[data-reaction-result]')).toHaveCount(1);
         await expect(ownComment.locator('[data-reaction], [data-reply-open]')).toHaveCount(0);
         await pageA.goto(`${server.origin}/#/?month=2026-11`);
+        await openNotices(pageA);
       }],
       ['同事在通知内文字回复，原作者收到回复并可跳回原评论', async () => {
         const item = noticeWith(pageB, mentionNote.trim());
         await item.locator('[data-reply-open]').click();
         await item.locator('.reply-options').getByRole('button', { name: '文字回复', exact: true }).click();
         const composer = item.locator('.reply-composer');
-        await composer.locator('textarea[aria-label="回复内容"]').fill('虚构反馈：已收到样品，明天安排拍摄。');
+        const replyEditor = composer.locator('textarea[aria-label="回复内容"]');
+        // 回归验证：回复框内 @ 同事后继续输入后续文字，候选弹窗保持关闭不遮挡按钮
+        await replyEditor.fill(`找@${names.owner}`);
+        const replyCandidate = pageB.locator(`[role=option][data-user-id="${ids.owner}"]`);
+        await expect(replyCandidate).toBeVisible();
+        await replyCandidate.click();
+        await expect(pageB.locator('[role=listbox]')).toHaveCount(0);
+        await replyEditor.press('End');
+        await replyEditor.pressSequentially('同步信息');
+        await expect(pageB.locator('[role=listbox]')).toHaveCount(0);
+        await replyEditor.fill('虚构反馈：已收到样品，明天安排拍摄。');
         await composer.locator('[data-reply-send]').click();
         await expect(noticeWith(pageA, '虚构反馈：已收到样品，明天安排拍摄。')).toBeVisible();
         const reply = (await get('owner', `/api/events?goal=${ids.current}`)).items.find(event => event.data.note === '虚构反馈：已收到样品，明天安排拍摄。');
@@ -202,6 +233,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await chooseMention(pageA, editor, '草稿 ');
         await editor.press('End');
         await editor.pressSequentially(' 还有一份资料待补充');
+        await expect(pageA.locator('[role=listbox]')).toHaveCount(0);
         const draft = await editor.inputValue();
         await editor.focus();
         ok(await call('colleague', 'POST', `/api/goals/${ids.current}/checkins`, { note: '虚构另一会话实时进展' }));
@@ -241,11 +273,13 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         for (const width of [1366, 768, 390]) {
           await pageB.setViewportSize({ width, height: 900 });
           await pageB.goto(`${server.origin}/#/?month=2026-11`);
+          await openNotices(pageB);
           await expect(noticeWith(pageB, mentionNote.trim())).toBeVisible();
           await pageB.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           await pageB.screenshot({ path: path.join(evidence, `notifications-${width}.png`), fullPage: false });
           const homeOverflow = await overflowInfo(pageB);
           if (homeOverflow.scrollWidth > width + 1) layoutErrors.push({ page: '工作台', ...homeOverflow });
+          await closeNotices(pageB);
           await pageA.setViewportSize({ width, height: 900 });
           await gotoGoal(pageA, ids.current);
           const editor = pageA.locator('.comment-box textarea[aria-label="评论内容"]');
