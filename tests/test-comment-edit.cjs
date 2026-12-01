@@ -155,7 +155,7 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
    const unavailable=await snapshot();
    for(const action of ['void','rewrite'])assert.equal((await call('author','POST',`/api/checkins/edit-after-withdrawn/${action}`,action==='rewrite'?{id:'edit-after-permission-loss',note:'已失去权限'}:{})).status,404);
    assert.deepEqual(await snapshot(),unavailable);
-   assert.equal((await s.database.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,5,'评论修订不增加结构迁移');
+   assert.equal((await s.database.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,6,'评论修订不增加结构迁移');
   }],
   ['进展列表在分页前过滤撤权目标，不透露后续新标题且不挤占可见记录',async()=>{
    visibleHistoryGoal=(await post('author','/api/goals',{scope:'personal',kind:'action',title:'虚构仍可见历史目标',startDate:'2026-11-01',endDate:'2026-11-30'})).result.id;

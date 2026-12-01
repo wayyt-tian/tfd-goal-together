@@ -1192,3 +1192,76 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
 .move-preview-path .i { width: 15px; height: 15px; color: var(--brand); margin-top: 2px; flex: none; }
 .move-preview-path b { color: var(--brand-ink); }
 .move-align-row { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed #EED6C2; }
+
+/* 多级组织树（最高 5 级）、飞书增量同步预览与团队统一入驻面板 */
+.tag.ok { background: #E5F6EE; color: #17804F; }
+.org-row.sub { padding-left: calc(16px + var(--d, 1) * 24px); }
+.org-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.invite-section { display: flex; flex-direction: column; gap: 14px; }
+.invite-active-card, .sync-preview-card, .sync-report-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 16px 18px;
+  border-radius: 16px; background: #fff; border: 1px solid var(--line-2); box-shadow: var(--shadow-1);
+}
+.invite-grid { display: grid; grid-template-columns: minmax(0, 1fr) 156px; gap: 12px; align-items: end; }
+.invite-code-box {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 12px;
+  border-radius: 12px; background: var(--cream); border: 1px solid #F5D5BC; text-align: center;
+}
+.invite-code-box span { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.invite-code-box b { font-size: 21px; letter-spacing: .12em; color: var(--brand-ink); line-height: 1.2; }
+.invite-empty-bar { display: flex; flex-direction: column; gap: 10px; }
+.invite-create-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.invite-create-row select {
+  height: 34px; padding: 0 30px 0 12px; border: 1px solid var(--line-2); border-radius: 10px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238B929D' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
+  appearance: none; font-size: 13.5px; max-width: 100%;
+}
+
+.join-req-box {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+  border-radius: 16px; background: #FFFDF9; border: 1.5px solid #F6CE9C;
+}
+.join-req-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.join-req-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.join-req-head > div > b { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; }
+.join-req-head > div > b .i { color: var(--brand); width: 16px; height: 16px; }
+.join-req-list { display: flex; flex-direction: column; gap: 8px; }
+.join-req-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
+  padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); min-width: 0;
+}
+.jr-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 200px; }
+.jr-main > b { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 14px; }
+.jr-phone { color: var(--ink); font-weight: 700; }
+.jr-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+.sync-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.sync-opt {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border-radius: 12px; background: #fff; border: 1px solid var(--line-2); cursor: pointer; min-width: 0;
+}
+.sync-opt input { width: 17px; height: 17px; margin-top: 2px; accent-color: var(--brand); flex: none; }
+.sync-opt > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sync-opt b { font-size: 13.5px; font-weight: 600; }
+.sync-opt small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+.sync-diff-blocks { display: flex; flex-direction: column; gap: 10px; }
+.sync-diff-group { padding: 10px 12px; border-radius: 12px; background: var(--cream); font-size: 13px; }
+.sync-diff-group > b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 13.5px; }
+.sync-diff-group ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--ink-2); overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .org-row.sub { padding-left: calc(14px + var(--d, 1) * 14px); }
+  .org-row { gap: 8px; }
+  .org-name { flex-basis: 100%; align-items: flex-start; }
+  .org-name b { white-space: normal; overflow-wrap: anywhere; }
+  .org-name small { flex: none; white-space: nowrap; }
+  .org-act { margin-left: 24px; }
+
+  .invite-grid, .sync-options { grid-template-columns: minmax(0, 1fr); }
+  .invite-active-card, .sync-preview-card, .sync-report-card { padding: 14px; }
+}
+
+/* 入驻结果页让模式入口与确认内容组成连续区域。 */
+.auth-main:has([data-join-pending]) { align-content: center; }

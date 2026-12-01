@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/02_业务规则与权限.md",
-      "bytes": 14355,
-      "sha256": "7e081756b04a41bacb1eab8e7a578c505974f48e8158de8629905048cebdad83"
+      "bytes": 14682,
+      "sha256": "92a57e97bfc2cab1573b55b8f1c3df4927220373e7168c24f5df9acfd104b5c3"
     },
     {
       "path": "docs/03_架构与代码地图.md",
@@ -194,8 +194,8 @@
     },
     {
       "path": "docs/04_数据模型与接口.md",
-      "bytes": 14548,
-      "sha256": "fafcd20169ce22462897e5e8e759dd6242c37b5853519cfcc6af00fd6482427a"
+      "bytes": 15178,
+      "sha256": "be15dee2808b8ccf934da502b800141af1840b845b53599c632d8213df461861"
     },
     {
       "path": "docs/05_本地开发与数据续接.md",
@@ -204,8 +204,8 @@
     },
     {
       "path": "docs/06_测试与回归.md",
-      "bytes": 3975,
-      "sha256": "28eb4a9e702dfd1b6fb9a877726e17e74d000140243048630c4fbdcee6d50331"
+      "bytes": 4444,
+      "sha256": "2e0c6a8ac01123e2eba2d3f3a1c14f07f06f8812ac4b93a56ae171c77aec828c"
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
@@ -244,8 +244,8 @@
     },
     {
       "path": "docs/14_正式模式与账号管理.md",
-      "bytes": 9867,
-      "sha256": "5e11dc13e148c50d6f3eb4000b8ef3f6811531635d952cba7a90e311f149b39e"
+      "bytes": 11459,
+      "sha256": "3067a85b7d15443869817f94f2d45687349a18a9eaf8da1fc58b070207005b42"
     },
     {
       "path": "docs/15_服务器发布.md",
@@ -509,13 +509,13 @@
     },
     {
       "path": "docs/validation/formal-20261125/owner-data-mobile.png",
-      "bytes": 213851,
-      "sha256": "98adca2fb43ae3a8ea60f56e8923bbe26b6ff91b04af886f897e1898fa0874a8"
+      "bytes": 212242,
+      "sha256": "8dee488bcb54f9fbfb666ecf43b9b9b6d2f72f57c94a8d5f68859c0dc7b7fb7f"
     },
     {
       "path": "docs/validation/formal-20261125/owner-data.png",
-      "bytes": 282777,
-      "sha256": "d521330016234fa0256d68cdccda352abe86fec3961861daa532c3ebb31f4026"
+      "bytes": 283724,
+      "sha256": "9e3d257185b5d1b49a94b44b2a4c2c0f6f28d75888c13aab098f31cd3c90633a"
     },
     {
       "path": "docs/validation/formal-20261125/result.json",
@@ -529,8 +529,8 @@
     },
     {
       "path": "docs/validation/formal-20261125/system-admin-data.png",
-      "bytes": 230787,
-      "sha256": "8009c321138e85b8acf2e58ceac15498ebcbbe49238580a6472469a8296df4cd"
+      "bytes": 229646,
+      "sha256": "f106214de9f084f72638282b19852b15694b81c86c8ada4faed4f996d1750e1f"
     },
     {
       "path": "docs/validation/goal-move-release-20261201/edit-draft-preserved-1366.png",
@@ -844,18 +844,18 @@
     },
     {
       "path": "package.json",
-      "bytes": 1635,
-      "sha256": "c4fa3d167300bd3d5f6a8fd9607afaa4c95bed8d6bf88c4236018f6000d78532"
+      "bytes": 1681,
+      "sha256": "1eca31db7925d450254756fb8e1c123309ae8c19eefbf8ad07cbf84b3545f550"
     },
     {
       "path": "scripts/import-contacts.cjs",
-      "bytes": 568,
-      "sha256": "f7e83a0b755c0ed5afb19db5722ce387500a14a2ea84d450dad238c12b4e288b"
+      "bytes": 1043,
+      "sha256": "9323c409799c72d5731bc5253be3c37605af26794d97a68a77c95a9b2915bdfc"
     },
     {
       "path": "scripts/read-contacts.py",
-      "bytes": 4248,
-      "sha256": "f0478a92c29bb4e1d4193d47f99ab1004a1245b833c8120881bf22334c7410ce"
+      "bytes": 11788,
+      "sha256": "2a63ce89e6719e2a9a73291fa0b669ead3411937864f2c5f47db11bcf58151a7"
     },
     {
       "path": "scripts/recover-account.cjs",
@@ -879,8 +879,8 @@
     },
     {
       "path": "src/application.cjs",
-      "bytes": 44915,
-      "sha256": "87fa95a2fb05bbd84071892ccd02cc800b29f5fe7c0233d7f9799204dc3835bd"
+      "bytes": 52175,
+      "sha256": "e251a7d81bfdc704e6ecd089c457089cbac1ff54f6cb13ce1a8cbd8d19700905"
     },
     {
       "path": "src/db/backup.cjs",
@@ -918,9 +918,14 @@
       "sha256": "e536d9a3abe98b27fffcc65441efe7785485d0c216d8ded34813bb9780772cc0"
     },
     {
+      "path": "src/db/migrations/006-directory-sync-and-join.sql",
+      "bytes": 1326,
+      "sha256": "63311e5312bfc4ac9ab90f18143e20d70990defc80bb8cfb41857f8e426d6306"
+    },
+    {
       "path": "src/lib/accounts.cjs",
-      "bytes": 2156,
-      "sha256": "981281b5f7dd9312e2db2fa4bd0d5895fc755e93e6ae39901b55d4081d80466b"
+      "bytes": 3390,
+      "sha256": "f633859910065c230dab31fbaf8f725c5acc4f4f1a3b6dafd88976bdfb289370"
     },
     {
       "path": "src/lib/demo.cjs",
@@ -929,8 +934,8 @@
     },
     {
       "path": "src/lib/directory.cjs",
-      "bytes": 13728,
-      "sha256": "60fd592e4f2f49c96abb2a3ff73375e678ecefb521d8ba6ce1ec5f0b552d2852"
+      "bytes": 32578,
+      "sha256": "daeb129aba1c01e21142ee143d0c863c2a9caabcf033b74ab7b3fcb7da8ea97f"
     },
     {
       "path": "src/lib/goals.cjs",
@@ -939,8 +944,8 @@
     },
     {
       "path": "src/lib/management.cjs",
-      "bytes": 11591,
-      "sha256": "61b3c6423457752072c7350676a43a05a8087ce311bae707b349f64bd1c5ba61"
+      "bytes": 25575,
+      "sha256": "3eb23948faa383121d5f8f3aa08f9c9bc75d719defd0b7c6cc7d9ba9de676c8e"
     },
     {
       "path": "src/lib/permissions.cjs",
@@ -971,6 +976,11 @@
       "path": "tests/browser/compare.cjs",
       "bytes": 2291,
       "sha256": "44a0e22cb2f9efcdb77905615b77e1406ed134d955c3ed7e999b0ad5a8400f6a"
+    },
+    {
+      "path": "tests/browser/directory-sync-join.cjs",
+      "bytes": 11369,
+      "sha256": "df2497165eb23500c530a93e6fd221c6b33c24cc599243cb5587d0898a6be67f"
     },
     {
       "path": "tests/browser/formal.cjs",
@@ -1029,18 +1039,28 @@
     },
     {
       "path": "tests/test-all.cjs",
-      "bytes": 1560,
-      "sha256": "0b722a44041f7fd15e2843ad9e6ba95513621afa588ed03f52ad4c5a2d697d2c"
+      "bytes": 1606,
+      "sha256": "eb36602b94b0a5d85b11af9b8b29ab6987930baa0dd718c7a52079ce56f1823b"
     },
     {
       "path": "tests/test-comment-edit.cjs",
       "bytes": 17776,
-      "sha256": "6e64d64c9f29b42f11653db55a476753270165143a484469a8458be7ce8ecfde"
+      "sha256": "05325fae4b41b64a8c42b2ecce54116d696d5e02e09fbe93a45f9a42f5b151b1"
     },
     {
       "path": "tests/test-database.cjs",
       "bytes": 7110,
       "sha256": "48874a5ce63561e0b8ac63e1aa9cca47f253788fe66e1936b4d495ff2481cda1"
+    },
+    {
+      "path": "tests/test-directory-migration.cjs",
+      "bytes": 5511,
+      "sha256": "24a7ff062f28346e7a497fee038835f2359dd3652b88c1c2c4cf69cd97516641"
+    },
+    {
+      "path": "tests/test-directory-sync-join.cjs",
+      "bytes": 25885,
+      "sha256": "2ceff20f96a9ed1d5d7f1c33a6f3b14ccd401bfcdb314630627c72a47cd66bba"
     },
     {
       "path": "tests/test-formal.cjs",
@@ -1069,8 +1089,8 @@
     },
     {
       "path": "tests/test-mentions.cjs",
-      "bytes": 27276,
-      "sha256": "fb5f89d552a9322b6cb870075815370dd4c30504e82df397cfb94d30fef4eeea"
+      "bytes": 27344,
+      "sha256": "fc25bc060ea7348c1f6850392e56b568cb671ded1593ea68f2517f98c71ac71c"
     },
     {
       "path": "tests/test-month-filter.cjs",
@@ -1099,8 +1119,8 @@
     },
     {
       "path": "tests/test-workbench-migration.cjs",
-      "bytes": 4626,
-      "sha256": "6a8ecfadd1885cffd5671820da348911dc987281d0ed8963845a754a34aeb5b1"
+      "bytes": 4660,
+      "sha256": "591c092889035140f50495c6f643e83beec89f4d53795131ea78b438e4f65410"
     },
     {
       "path": "tests/test-workbench-upgrade.cjs",
@@ -1134,8 +1154,8 @@
     },
     {
       "path": "web/css/app.css",
-      "bytes": 101102,
-      "sha256": "043c700e85ad0267ea3134e6818c486ca20fb49f3a250c351c6e062d84788007"
+      "bytes": 105645,
+      "sha256": "bb0eb59ccbf89b1f4b6dc1e1e4a380f77f52588350c54e5559b82bd885ebd977"
     },
     {
       "path": "web/css/mentions.css",
@@ -1174,8 +1194,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 20560,
-      "sha256": "e8d04c42949110a47673de631d86212927ba054ba7df369b4a5ed6ce52007ab7"
+      "bytes": 20718,
+      "sha256": "bb3ca46bce3bc73d7ef3e9fd5952ec9549d4bd4830105ee19a512570f3eff30a"
     },
     {
       "path": "web/js/mentions.jsx",
@@ -1229,18 +1249,18 @@
     },
     {
       "path": "web/js/views/admin-tools.jsx",
-      "bytes": 13061,
-      "sha256": "280aa969749a60fb3e8d297f2ea3ee0926d086f372045bc090e1c1a3c9e86928"
+      "bytes": 33484,
+      "sha256": "d2e3940ae2d2863e35a288e014d576008dcd340256c45e00a80edc7c20ab33b5"
     },
     {
       "path": "web/js/views/admin.jsx",
-      "bytes": 34236,
-      "sha256": "f610a351f8b741522c8a2c83543d69effcc1314634db4940a8842a7fabdb31e0"
+      "bytes": 36580,
+      "sha256": "41e598b76788b3ca2f5ccd385ea9210f64cb8f5dcc10cfa9dbaec4299e47b969"
     },
     {
       "path": "web/js/views/auth.jsx",
-      "bytes": 7656,
-      "sha256": "262d28e850d1731e11796a2e4248d2f0276eb38793d1ec0ce5c05079e187a71e"
+      "bytes": 10347,
+      "sha256": "db187e4ccd45a5ec16368552e0cda9f13d692d68b01d84412423a294ddc6f878"
     },
     {
       "path": "web/js/views/cards.jsx",

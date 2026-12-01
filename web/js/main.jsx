@@ -408,11 +408,14 @@ setInterval(() => {
 async function boot() {
   try {
     const session = await get('/api/session');
-    if (session.authenticated && !location.hash.startsWith('#/activate')) return startApp(session.data, session.csrf);
+    if (session.authenticated && !location.hash.startsWith('#/activate') && !location.hash.startsWith('#/join')) return startApp(session.data, session.csrf);
     renderAuth(app, session, ({
       data,
       csrf
-    }) => startApp(data, csrf));
+    }) => {
+      if (location.hash.startsWith('#/join')) history.replaceState(null, '', location.pathname + '#/');
+      startApp(data, csrf);
+    });
   } catch (error) {
     renderInto(app, <Ui as="div" className={"boot error"}><Ui as="img" src={"/assets/brand/ip-think.webp"} alt={""} width={"140"} /><Ui as="p">{esc(error.message || '暂时打不开，请稍后刷新。')}</Ui><Ui as="button" className={"btn primary"} type={"button"} data-act={"reload"}>{"刷新"}</Ui></Ui>);
   }

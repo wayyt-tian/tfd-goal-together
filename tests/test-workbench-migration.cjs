@@ -23,7 +23,7 @@ const {startServer,run,APP}=require('./test-helpers.cjs');
    await db.run("INSERT INTO event_reactions(event_seq,user_id,reaction,created_at,updated_at) VALUES (?,1,'like',now(),now())",event.id);
    await db.run('INSERT INTO cheers(event_seq,user_id,created_at) VALUES (?,1,now())',event.id);
    before=await snapshot();server=await startServer({legacyFixtures:false,dataDir:dir,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema}});
-   const report=JSON.parse(fs.readFileSync(path.join(dir,'migration-report.json')));assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['005-workbench-upgrade.sql']);
+   const report=JSON.parse(fs.readFileSync(path.join(dir,'migration-report.json')));assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['005-workbench-upgrade.sql','006-directory-sync-and-join.sql']);
    const file=path.join(dir,'backups',report.backup);assert.equal(fs.readFileSync(file).subarray(0,5).toString(),'PGDMP');
    const list=cp.spawnSync('pg_restore',['--list',file],{encoding:'utf8'});assert.equal(list.status,0);
    const schema=cp.spawnSync('pg_restore',['--schema-only','--file=-',file],{encoding:'utf8'});assert.equal(schema.status,0);assert.ok(!schema.stdout.includes('CREATE TABLE '+isolated.schema+'.period_reviews'));
@@ -35,10 +35,10 @@ const {startServer,run,APP}=require('./test-helpers.cjs');
    }
    assert.equal((await db.one('SELECT align_mode FROM goals')).align_mode,'rollup');assert.equal((await db.one('SELECT blocker FROM checkins')).blocker,'');
    for(const table of ['period_reviews','checkin_recognitions'])assert.equal((await db.one('SELECT COUNT(*) AS n FROM '+table)).n,0);
-   assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,5);
+   assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,6);
    const count=fs.readdirSync(path.join(dir,'backups')).length;await server.stop();server=null;
    server=await startServer({legacyFixtures:false,dataDir:dir,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema}});
-   assert.equal(fs.readdirSync(path.join(dir,'backups')).length,count);assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,5);
+   assert.equal(fs.readdirSync(path.join(dir,'backups')).length,count);assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,6);
   }]
  ]);}finally{await server?.stop();await db.close();await isolated.cleanup();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

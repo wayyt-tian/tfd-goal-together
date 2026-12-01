@@ -1,37 +1,74 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
-// 设置（公司负责人 / 系统管理员）：成员与汇报关系、调岗/离职在途目标批量移交向导、组织、规则、已归档、数据。
-import { activationDialog, RolesHelp, DirectoryTools, DepartmentRecovery, DataTools } from "./admin-tools.jsx";
+// 设置（公司负责人 / 系统管理员）：成员与汇报关系、调岗/离职在途目标批量移交向导、最多五级组织架构、规则、已归档、数据。
+import { activationDialog, RolesHelp, TeamInvitePanel, DirectoryTools, DepartmentRecovery, DataTools } from "./admin-tools.jsx";
 import { get, request } from "../api.js";
 import { store, person, mutate, reload, hasCapability } from "../store.js";
 import { esc, icon, avatar, sheet, toast, busy, fieldError, confirmSheet, shortDate, relTime, statusChip, plainUnit, $ } from "../ui.jsx";
 import { pickPeople } from "../forms.jsx";
 
+const MAX_DEPT_DEPTH = 5;
 const TABS = [['members', 'users', '成员'], ['org', 'building-2', '组织'], ['rules', 'list-checks', '规则'], ['archived', 'archive', '已归档'], ['data', 'layers', '数据']];
 const visibleTabs = () => TABS.filter(([key]) => !['rules', 'archived'].includes(key) || hasCapability(key === 'rules' ? 'rules.manage' : 'goals.handover'));
 const memberRole = u => u.role === 'owner' ? '公司负责人' : u.role === 'system_admin' ? '系统管理员' : store.departments.some(d => d.managerId === u.id) || [...store.people.values()].some(p => p.managerId === u.id && p.active) ? '业务负责人' : '成员';
+
 const s = {
   users: null,
   archived: null,
   q: '',
   dept: '',
   limit: 40,
-  loading: false
+  inviteTick: 0,
+  ctx: null
 };
-async function loadUsers(ctx) {
+
+async function loadUsers(ctx = s.ctx) {
   try {
     s.users = (await get('/api/admin/users')).users;
   } catch (e) {
     toast(esc(e.message), 'error');
   }
-  ctx.refresh();
+  ctx?.refresh();
 }
-async function loadArchived(ctx) {
+async function loadArchived(ctx = s.ctx) {
   try {
     s.archived = (await get('/api/archived')).items;
   } catch (e) {
     toast(esc(e.message), 'error');
   }
-  ctx.refresh();
+  ctx?.refresh();
+}
+
+function deptSubtreeIds(rootId) {
+  const out = new Set();
+  const walk = id => {
+    out.add(id);
+    for (const child of store.departments.filter(d => d.parentId === id)) {
+      if (!out.has(child.id)) walk(child.id);
+    }
+  };
+  if (rootId) walk(rootId);
+  return out;
+}
+
+function deptSubtreeHeight(rootId) {
+  const kids = store.departments.filter(d => d.parentId === rootId);
+  return 1 + Math.max(0, ...kids.map(k => deptSubtreeHeight(k.id)));
+}
+
+function flatDepartments({ excludeSubtreeOf = null, maxDepth = MAX_DEPT_DEPTH } = {}) {
+  const excluded = excludeSubtreeOf ? deptSubtreeIds(excludeSubtreeOf) : new Set();
+  const list = [];
+  const walk = (parentId, depth, pathPrefix) => {
+    if (depth > maxDepth) return;
+    for (const d of store.departments.filter(item => (item.parentId ?? null) === parentId)) {
+      if (excluded.has(d.id)) continue;
+      const path = pathPrefix ? `${pathPrefix} / ${d.name}` : d.name;
+      list.push({ ...d, depth, path });
+      walk(d.id, depth + 1, path);
+    }
+  };
+  walk(null, 1, '');
+  return list;
 }
 
 // 在途目标批量移交向导：默认仅移交未完成的在途目标，冻结历史已达成与已归档目标归属，也可按需全量移交
@@ -163,14 +200,13 @@ async function openHandoverWizard(user, ctx, { parentClose = null, reason = '' }
 
 function deptOptions(selected, {
   allowNone = true,
-  topOnly = false,
+  noneLabel = '公司直属',
+  maxDepth = MAX_DEPT_DEPTH,
   exclude = null
 } = {}) {
-  const tops = store.departments.filter(d => !d.parentId && d.id !== exclude);
-  const opts = allowNone ? [<Ui as="option" value={""} selected={!!(selected === null || selected === undefined)}>{topOnly ? '无（作为一级部门）' : '公司直属'}</Ui>] : [];
-  for (const t of tops) {
-    opts.push(<Ui as="option" value={t.id} selected={!!(selected === t.id)}>{esc(t.name)}</Ui>);
-    if (!topOnly) for (const sub of store.departments.filter(d => d.parentId === t.id)) opts.push(<Ui as="option" value={sub.id} selected={!!(selected === sub.id)}>{"\u3000"}{esc(sub.name)}</Ui>);
+  const opts = allowNone ? [<Ui as="option" value={""} selected={!!(selected === null || selected === undefined)}>{noneLabel}</Ui>] : [];
+  for (const d of flatDepartments({ excludeSubtreeOf: exclude, maxDepth })) {
+    opts.push(<Ui as="option" value={d.id} selected={!!(selected === d.id)}>{'\u3000'.repeat(d.depth - 1)}{esc(d.name)}</Ui>);
   }
   return joinNodes(opts, '');
 }
@@ -185,7 +221,7 @@ function openUser(user, ctx) {
   sheet({
     title: user ? `编辑 ${esc(user.name)}` : '添加成员',
     subtitle: !editable ? '此账号由公司负责人维护' : user ? '只改需要改的项，部门变动或离职时可按需移交在途目标' : '手机号作为账号，保存后生成一次性设置密码链接',
-    body: <>{user && hasCapability('goals.handover') && user.openGoals ? <Ui as="div" className={"gap-hint handover-hint"}>{icon('move-right')}<Ui as="span">{user.active ? <>{"TA 名下关联 "}<Ui as="b">{user.openGoals}</Ui>{" 个未归档目标。"}</> : <>{"TA 名下还有 "}<Ui as="b">{user.openGoals}</Ui>{" 个目标待处理。"}</>}{"支持按需勾选在途目标批量移交，冻结历史已达成归属。"}</Ui><Ui as="button" type={"button"} className={`btn ${user.active ? 'soft' : 'primary'} sm`} data-handover={""}>{icon('move-right')}{"在途移交向导…"}</Ui></Ui> : ''}{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"姓名"}</Ui><Ui as="input" name={"name"} maxLength={"30"} value={esc(user?.name || '')} /></Ui><Ui as="label" className={"field slim"}><Ui as="span">{"职位"}</Ui><Ui as="input" name={"title"} maxLength={"20"} value={esc(user?.title || '')} placeholder={"例如 直播运营"} /></Ui></Ui>{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"手机号"}</Ui><Ui as="input" name={"phone"} inputMode={"tel"} maxLength={"20"} value={esc(user?.phone || '')} /></Ui></Ui>{"\n      "}<Ui as="label" className={"field"}><Ui as="span">{"所属部门"}</Ui><Ui as="select" name={"departmentId"}>{deptOptions(user?.departmentId ?? null)}</Ui></Ui>{"\n      "}<Ui as="div" className={"field"}><Ui as="span">{"直属上级"}</Ui><Ui as="div" data-manager={""}>{managerHtml()}</Ui><Ui as="small" className={"muted"}>{"上级可以看到下属的目标与进展；团队页也按这条汇报线生成。"}</Ui></Ui>{"\n      "}<Ui as="label" className="field"><Ui as="span">管理角色</Ui><Ui as="select" name="role" defaultValue={user?.role || 'member'} disabled={!hasCapability('roles.assign')}><Ui as="option" value="member">普通成员</Ui><Ui as="option" value="system_admin">系统管理员</Ui><Ui as="option" value="owner">公司负责人</Ui></Ui><Ui as="small" className="muted">业务负责人由部门任命及汇报关系自动产生。管理角色由公司负责人任命。</Ui></Ui>{user && editable && user.active ? <Ui as="button" type="button" className="btn soft" onClick={async () => { if (await confirmSheet({ title: '生成新的设置密码链接？', text: '旧链接将失效，此账号已登录的设备会退出。', ok: '生成链接' })) await activationDialog(user.id, () => loadUsers(ctx)); }}>生成设置密码链接</Ui> : null}{user && editable && !user.active ? <Ui as="button" type="button" className="btn soft" data-reactivate="">恢复账号</Ui> : null}{"\n      "}{user && editable && user.id !== store.me.id && user.active ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-deactivate={""}>{icon('log-out')}{"办理离职（停用账号）"}</Ui><Ui as="small" className={"muted"}>{"停用后自动弹出在途目标移交向导，历史已完成目标保留原归属；直属下属自动改为汇报给 TA 的上级。"}</Ui></Ui> : ''}</>,
+    body: <>{user && hasCapability('goals.handover') && user.openGoals ? <Ui as="div" className={"gap-hint handover-hint"}>{icon('move-right')}<Ui as="span">{user.active ? <>{"TA 名下关联 "}<Ui as="b">{user.openGoals}</Ui>{" 个未归档目标。"}</> : <>{"TA 名下还有 "}<Ui as="b">{user.openGoals}</Ui>{" 个目标待处理。"}</>}{"支持按需勾选在途目标批量移交，冻结历史已达成归属。"}</Ui><Ui as="button" type={"button"} className={`btn ${user.active ? 'soft' : 'primary'} sm`} data-handover={""}>{icon('move-right')}{"在途移交向导…"}</Ui></Ui> : ''}{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"姓名"}</Ui><Ui as="input" name={"name"} maxLength={"30"} value={esc(user?.name || '')} /></Ui><Ui as="label" className={"field slim"}><Ui as="span">{"职位"}</Ui><Ui as="input" name={"title"} maxLength={"40"} value={esc(user?.title || '')} placeholder={"例如 直播运营"} /></Ui></Ui>{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"手机号"}</Ui><Ui as="input" name={"phone"} inputMode={"tel"} maxLength={"20"} value={esc(user?.phone || '')} placeholder={user && !user.phone ? '待成员通过团队入驻链接补绑，或直接录入' : ''} /></Ui></Ui>{"\n      "}<Ui as="label" className={"field"}><Ui as="span">{"所属部门"}</Ui><Ui as="select" name={"departmentId"}>{deptOptions(user?.departmentId ?? null)}</Ui></Ui>{"\n      "}<Ui as="div" className={"field"}><Ui as="span">{"直属上级"}</Ui><Ui as="div" data-manager={""}>{managerHtml()}</Ui><Ui as="small" className={"muted"}>{"上级可以看到下属的目标与进展；团队页也按这条汇报线生成。"}</Ui></Ui>{"\n      "}<Ui as="label" className="field"><Ui as="span">管理角色</Ui><Ui as="select" name="role" defaultValue={user?.role || 'member'} disabled={!hasCapability('roles.assign')}><Ui as="option" value="member">普通成员</Ui><Ui as="option" value="system_admin">系统管理员</Ui><Ui as="option" value="owner">公司负责人</Ui></Ui><Ui as="small" className="muted">业务负责人由部门任命及汇报关系自动产生。管理角色由公司负责人任命。</Ui></Ui>{user && editable && user.active && user.phone ? <Ui as="button" type="button" className="btn soft" onClick={async () => { if (await confirmSheet({ title: '生成新的设置密码链接？', text: '旧链接将失效，此账号已登录的设备会退出。', ok: '生成链接' })) await activationDialog(user.id, () => loadUsers(ctx)); }}>生成设置密码链接</Ui> : null}{user && editable && !user.active ? <Ui as="button" type="button" className="btn soft" data-reactivate="">恢复账号</Ui> : null}{"\n      "}{user && editable && user.id !== store.me.id && user.active ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-deactivate={""}>{icon('log-out')}{"办理离职（停用账号）"}</Ui><Ui as="small" className={"muted"}>{"停用后自动弹出在途目标移交向导，历史已完成目标保留原归属；直属下属自动改为汇报给 TA 的上级。"}</Ui></Ui> : ''}</>,
     footer: <>{user ? <Ui as="button" type="button" className="btn ghost" data-reload-user="">载入最新资料</Ui> : null}<Ui as="button" type={"button"} className={"btn ghost"} data-close={""}>{"取消"}</Ui>{editable ? <Ui as="button" type={"submit"} className={"btn primary"} data-submit={""}>{icon('check')}{"保存"}</Ui> : null}</>,
     onMount: (dialog, close) => {
       dialog.addEventListener('click', async e => {
@@ -262,6 +298,7 @@ function openUser(user, ctx) {
     }
   });
 }
+
 function membersTab() {
   if (!s.users) return <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载成员…"}</Ui>;
   const active = s.users.filter(u => u.active);
@@ -270,22 +307,76 @@ function membersTab() {
   const pending = s.users.filter(u => !u.active && u.openGoals);
   const pendingGoals = pending.reduce((n, u) => n + u.openGoals, 0);
   const q = s.q.trim();
-  const list = s.users.filter(u => (s.dept === '' ? u.active : s.dept === 'inactive' ? !u.active : u.active && String(u.departmentId ?? 'none') === s.dept) && (!q || u.name.includes(q) || u.title.includes(q) || u.dept.includes(q) || u.phone.includes(q))).sort((a, b) => s.dept === 'inactive' ? (b.openGoals > 0) - (a.openGoals > 0) : 0);
+  const deptFilterIds = s.dept && !['', 'none', 'inactive'].includes(s.dept) ? deptSubtreeIds(Number(s.dept)) : null;
+  const list = s.users.filter(u =>
+    (s.dept === '' ? u.active : s.dept === 'inactive' ? !u.active : s.dept === 'none' ? u.active && u.departmentId === null : u.active && deptFilterIds?.has(u.departmentId)) &&
+    (!q || u.name.includes(q) || u.title.includes(q) || (u.deptPath || u.dept).includes(q) || u.phone.includes(q))
+  ).sort((a, b) => s.dept === 'inactive' ? (b.openGoals > 0) - (a.openGoals > 0) : 0);
   const withDirectory = s.users.some(u => u.directory?.directManagerId);
-  return <><RolesHelp /><DirectoryTools /><Ui as="div" className={"admin-stats"}><Ui as="span"><Ui as="b">{active.length}</Ui>{"位在职"}</Ui><Ui as="span" className={noManager ? 't-watch' : ''}><Ui as="b">{noManager}</Ui>{"位未设置直属上级"}</Ui><Ui as="span" className={noLogin ? 't-watch' : ''}><Ui as="b">{noLogin}</Ui>{"位未配置登录"}</Ui>{pendingGoals ? <Ui as="span" className={"t-watch"}><Ui as="b">{pendingGoals}</Ui>{"个目标待交接"}</Ui> : ''}</Ui>{"\n    "}{pendingGoals ? <Ui as="div" className={"gap-hint"}>{icon('move-right')}<Ui as="span">{"有 "}{pendingGoals}{" 个目标挂在 "}{pending.length}{" 个已停用的账号上，"}{s.dept === 'inactive' ? '点开下面标着“待交接”的账号' : '点开对应账号'}{"即可按需移交在途目标给在职同事。"}</Ui>{s.dept !== 'inactive' ? <Ui as="button" type={"button"} className={"btn soft sm"} data-act={"show-inactive"}>{"去交接"}</Ui> : ''}</Ui> : ''}{"\n    "}{withDirectory && noManager ? <Ui as="div" className={"gap-hint"}>{icon('network')}<Ui as="span">{"通讯录里记录了直属上级，可以一键补到汇报线上（只补空着的，不覆盖已设置的）。"}</Ui><Ui as="button" type={"button"} className={"btn soft sm"} data-act={"apply-directory"}>{"按通讯录补全"}</Ui></Ui> : ''}{"\n    "}<Ui as="div" className={"toolbar"}>{"\n      "}<Ui as="label" className={"search wide"}>{icon('search')}<Ui as="input" type={"search"} data-keep={"admin-q"} data-input={"admin-search"} placeholder={"搜姓名、职位、部门或手机号"} value={esc(s.q)} aria-label={"搜索成员"} /></Ui>{"\n      "}<Ui as="select" data-change={"admin-dept"} aria-label={"按部门筛选"}><Ui as="option" value={""} selected={!!(s.dept === '')}>{"全部在职"}</Ui>{joinNodes(store.departments.map(d => <Ui as="option" value={d.id} selected={!!(s.dept === String(d.id))}>{d.parentId ? '　' : ''}{esc(d.name)}</Ui>), '')}<Ui as="option" value={"none"} selected={!!(s.dept === 'none')}>{"公司直属"}</Ui><Ui as="option" value={"inactive"} selected={!!(s.dept === 'inactive')}>{"已离职"}</Ui></Ui>{"\n      "}<Ui as="span" className={"grow"} /><Ui as="button" type={"button"} className={"btn primary sm"} data-act={"add-user"}>{icon('user-round-plus')}{"添加成员"}</Ui>{"\n    "}</Ui>{"\n    "}<Ui as="div" className={"admin-list"}>{joinNodes(list.slice(0, s.limit).map(u => <Ui as="button" type={"button"} className={`admin-row${u.active ? '' : ' gone'}`} data-act={"edit-user"} data-id={u.id} data-key={`au-${u.id}`} key={`au-${u.id}`}>{"\n      "}{avatar(u.id, 'md')}<Ui as="span" className={"ar-name"}><Ui as="b">{esc(u.name)}<Ui as="em" className="tag">{memberRole(u)}</Ui>{u.active ? '' : <Ui as="em" className={"tag muted"}>{"已离职"}</Ui>}{!u.active && u.openGoals ? <Ui as="em" className={"tag warn"}>{u.openGoals}{" 个目标待交接"}</Ui> : ''}</Ui><Ui as="small">{esc(u.dept)}{u.title ? ' · ' + esc(u.title) : ''}</Ui></Ui>{"\n      "}<Ui as="span" className={"ar-col"}><Ui as="small" className={"muted"}>{"直属上级"}</Ui>{u.managerId ? `${esc(u.managerName)}` : u.role === 'owner' ? <Ui as="span" className={"muted"}>{"—"}</Ui> : <Ui as="span" className={"t-watch"}>{"未设置"}</Ui>}</Ui>{"\n      "}<Ui as="span" className={"ar-col"}><Ui as="small" className={"muted"}>{"登录"}</Ui>{u.loginConfigured ? <Ui as="span">{esc(u.phoneMasked)}</Ui> : <Ui as="span" className={"muted"}>{"未配置"}</Ui>}</Ui>{"\n      "}{icon('chevron-right', 'chev')}</Ui>), '') || <Ui as="div" className={"soft-empty"}>{icon('search')}<Ui as="span">{"没有符合条件的成员。"}</Ui></Ui>}</Ui>{"\n    "}{list.length > s.limit ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"admin-more"}>{icon('chevron-down')}{"再显示 "}{Math.min(40, list.length - s.limit)}{" 位（共 "}{list.length}{" 位）"}</Ui> : ''}</>;
+
+  return <>
+    <RolesHelp />
+    <TeamInvitePanel seq={store.seq} autoOpenTick={s.inviteTick} onChanged={() => loadUsers()} />
+    <DirectoryTools
+      onImported={() => loadUsers()}
+      onOpenInvite={() => { s.inviteTick += 1; s.ctx?.refresh(); }}
+      onShowInactive={() => { s.dept = 'inactive'; s.q = ''; s.limit = 40; s.ctx?.refresh(); }}
+    />
+    <Ui as="div" className={"admin-stats"}>
+      <Ui as="span"><Ui as="b">{active.length}</Ui>{"位在职"}</Ui>
+      <Ui as="span" className={noManager ? 't-watch' : ''}><Ui as="b">{noManager}</Ui>{"位未设置直属上级"}</Ui>
+      <Ui as="span" className={noLogin ? 't-watch' : ''}><Ui as="b">{noLogin}</Ui>{"位未配置登录"}</Ui>
+      {pendingGoals ? <Ui as="span" className={"t-watch"}><Ui as="b">{pendingGoals}</Ui>{"个目标待交接"}</Ui> : ''}
+    </Ui>{"\n    "}
+    {pendingGoals ? <Ui as="div" className={"gap-hint"}>{icon('move-right')}<Ui as="span">{"有 "}{pendingGoals}{" 个目标挂在 "}{pending.length}{" 个已停用的账号上，"}{s.dept === 'inactive' ? '点开下面标着“待交接”的账号' : '点开对应账号'}{"即可按需移交在途目标给在职同事。"}</Ui>{s.dept !== 'inactive' ? <Ui as="button" type={"button"} className={"btn soft sm"} data-act={"show-inactive"}>{"去交接"}</Ui> : ''}</Ui> : ''}{"\n    "}
+    {withDirectory && noManager ? <Ui as="div" className={"gap-hint"}>{icon('network')}<Ui as="span">{"通讯录里记录了直属上级，可以一键补到汇报线上（只补空着的，不覆盖已设置的）。"}</Ui><Ui as="button" type={"button"} className={"btn soft sm"} data-act={"apply-directory"}>{"按通讯录补全"}</Ui></Ui> : ''}{"\n    "}
+    <Ui as="div" className={"toolbar"}>{"\n      "}
+      <Ui as="label" className={"search wide"}>{icon('search')}<Ui as="input" type={"search"} data-keep={"admin-q"} data-input={"admin-search"} placeholder={"搜姓名、职位、部门或手机号"} value={esc(s.q)} aria-label={"搜索成员"} /></Ui>{"\n      "}
+      <Ui as="select" data-change={"admin-dept"} aria-label={"按部门筛选"}>
+        <Ui as="option" value={""} selected={!!(s.dept === '')}>{"全部在职"}</Ui>
+        {joinNodes(flatDepartments().map(d => <Ui as="option" value={d.id} selected={!!(s.dept === String(d.id))}>{'\u3000'.repeat(d.depth - 1)}{esc(d.name)}</Ui>), '')}
+        <Ui as="option" value={"none"} selected={!!(s.dept === 'none')}>{"公司直属"}</Ui>
+        <Ui as="option" value={"inactive"} selected={!!(s.dept === 'inactive')}>{"已离职"}</Ui>
+      </Ui>{"\n      "}
+      <Ui as="span" className={"grow"} />
+      <Ui as="button" type={"button"} className={"btn primary sm"} data-act={"add-user"}>{icon('user-round-plus')}{"添加成员"}</Ui>{"\n    "}
+    </Ui>{"\n    "}
+    <Ui as="div" className={"admin-list"}>
+      {joinNodes(list.slice(0, s.limit).map(u => <Ui as="button" type={"button"} className={`admin-row${u.active ? '' : ' gone'}`} data-act={"edit-user"} data-id={u.id} data-key={`au-${u.id}`} key={`au-${u.id}`}>{"\n      "}
+        {avatar(u.id, 'md')}
+        <Ui as="span" className={"ar-name"}>
+          <Ui as="b">{esc(u.name)}<Ui as="em" className="tag">{memberRole(u)}</Ui>{u.active ? '' : <Ui as="em" className={"tag muted"}>{"已离职"}</Ui>}{!u.active && u.openGoals ? <Ui as="em" className={"tag warn"}>{u.openGoals}{" 个目标待交接"}</Ui> : ''}</Ui>
+          <Ui as="small">{esc(u.deptPath || u.dept)}{u.title ? ' · ' + esc(u.title) : ''}</Ui>
+        </Ui>{"\n      "}
+        <Ui as="span" className={"ar-col"}><Ui as="small" className={"muted"}>{"直属上级"}</Ui>{u.managerId ? `${esc(u.managerName)}` : u.role === 'owner' ? <Ui as="span" className={"muted"}>{"—"}</Ui> : <Ui as="span" className={"t-watch"}>{"未设置"}</Ui>}</Ui>{"\n      "}
+        <Ui as="span" className={"ar-col"}><Ui as="small" className={"muted"}>{"登录"}</Ui>{u.loginConfigured ? <Ui as="span">{esc(u.phoneMasked)}</Ui> : u.phone ? <Ui as="span" className={"muted"}>{esc(u.phoneMasked)}{" · 待设密"}</Ui> : <Ui as="span" className={"muted"}>{"未配置"}</Ui>}</Ui>{"\n      "}
+        {icon('chevron-right', 'chev')}
+      </Ui>), '') || <Ui as="div" className={"soft-empty"}>{icon('search')}<Ui as="span">{"没有符合条件的成员。"}</Ui></Ui>}
+    </Ui>{"\n    "}
+    {list.length > s.limit ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"admin-more"}>{icon('chevron-down')}{"再显示 "}{Math.min(40, list.length - s.limit)}{" 位（共 "}{list.length}{" 位）"}</Ui> : ''}
+  </>;
 }
 
-// ---------- 组织 ----------
+// ---------- 组织（支持最高 5 级） ----------
 function openDept(dept, ctx, parentId = null) {
   let managerId = dept?.managerId ?? null;
+  const subH = dept ? deptSubtreeHeight(dept.id) : 1;
+  const allowedParentDepth = MAX_DEPT_DEPTH - subH;
   const mHtml = () => managerId ? <Ui as="span" className={"pill"}>{avatar(managerId, 'xs')}{esc(person(managerId).name)}<Ui as="button" type={"button"} className={"link"} data-pick={""}>{"换人"}</Ui><Ui as="button" type={"button"} className={"link"} data-clear={""}>{"清除"}</Ui></Ui> : <Ui as="button" type={"button"} className={"btn soft sm"} data-pick={""}>{icon('user-plus')}{"选择负责人"}</Ui>;
   sheet({
     title: dept ? `编辑「${esc(dept.name)}」` : '添加部门',
-    subtitle: '部门负责人自动能看到本部门（含下级部门）所有成员的目标',
-    body: <><Ui as="label" className={"field"}><Ui as="span">{"部门名称"}</Ui><Ui as="input" name={"name"} maxLength={"40"} value={esc(dept?.name || '')} /></Ui>{"\n      "}<Ui as="label" className={"field"}><Ui as="span">{"上级部门"}</Ui><Ui as="select" name={"parentId"}>{deptOptions(dept ? dept.parentId : parentId, {
-            topOnly: true,
-            exclude: dept?.id
-          })}</Ui></Ui>{"\n      "}<Ui as="div" className={"field"}><Ui as="span">{"负责人"}</Ui><Ui as="div" data-m={""}>{mHtml()}</Ui></Ui>{"\n      "}{dept ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-delete={""}>{icon('x')}{"删除这个部门"}</Ui><Ui as="small" className={"muted"}>{"需要先移走部门里的成员和下级部门。"}</Ui></Ui> : ''}</>,
+    subtitle: '支持最高五级部门架构；部门负责人自动能看到本部门（含全部下级部门）成员的目标',
+    body: <>
+      <Ui as="label" className={"field"}><Ui as="span">{"部门名称"}</Ui><Ui as="input" name={"name"} maxLength={"40"} value={esc(dept?.name || '')} /></Ui>{"\n      "}
+      <Ui as="label" className={"field"}><Ui as="span">{"上级部门"}</Ui><Ui as="select" name={"parentId"}>{deptOptions(dept ? dept.parentId : parentId, {
+        allowNone: true,
+        noneLabel: '无（作为一级部门）',
+        maxDepth: allowedParentDepth,
+        exclude: dept?.id ?? null
+      })}</Ui></Ui>{"\n      "}
+      <Ui as="div" className={"field"}><Ui as="span">{"负责人"}</Ui><Ui as="div" data-m={""}>{mHtml()}</Ui></Ui>{"\n      "}
+      {dept ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-delete={""}>{icon('x')}{"删除这个部门"}</Ui><Ui as="small" className={"muted"}>{"需要先移走部门里的成员和下级部门。"}</Ui></Ui> : ''}
+    </>,
     footer: <><Ui as="button" type={"button"} className={"btn ghost"} data-close={""}>{"取消"}</Ui><Ui as="button" type={"submit"} className={"btn primary"} data-submit={""}>{icon('check')}{"保存"}</Ui></>,
     onMount: (dialog, close) => {
       dialog.addEventListener('click', async e => {
@@ -340,12 +431,29 @@ function openDept(dept, ctx, parentId = null) {
     }
   });
 }
+
 function orgTab() {
   const people = [...store.people.values()].filter(p => p.active);
   const count = id => people.filter(p => p.departmentId === id).length;
-  const tops = store.departments.filter(d => !d.parentId);
-  const row = (d, sub) => <Ui as="div" className={`org-row${sub ? ' sub' : ''}`} data-key={`org-${d.id}`} key={`org-${d.id}`}>{"\n      "}<Ui as="span" className={"org-name"}>{sub ? icon('corner-down-right') : icon('building-2')}<Ui as="b">{esc(d.name)}</Ui><Ui as="small">{count(d.id)}{" 人"}</Ui></Ui>{"\n      "}<Ui as="span" className={"org-mgr"}>{d.managerId ? <>{avatar(d.managerId, 'xs')}{esc(person(d.managerId).name)}</> : <Ui as="span" className={"muted"}>{"未设置负责人"}</Ui>}</Ui>{"\n      "}<Ui as="span" className={"org-act"}>{!sub ? <Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"add-dept"} data-parent={d.id}>{icon('plus')}{"下级部门"}</Ui> : ''}<Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"edit-dept"} data-id={d.id}>{icon('pencil')}{"编辑"}</Ui></Ui></Ui>;
-  return <><Ui as="p" className={"muted"}>{"组织最多两级。部门负责人和“直属上级”两条线都会让上级看到下属的目标。"}</Ui>{"\n    "}<Ui as="div" className={"toolbar"}><Ui as="span" className={"grow"} /><Ui as="button" type={"button"} className={"btn primary sm"} data-act={"add-dept"}>{icon('plus')}{"添加一级部门"}</Ui></Ui>{"\n    "}<Ui as="div" className={"org-list"}>{joinNodes(tops.map(t => [row(t, false), joinNodes(store.departments.filter(d => d.parentId === t.id).map(d => row(d, true)), '')]), '')}{"\n    "}{people.some(p => p.departmentId === null) ? <Ui as="div" className={"org-row"}><Ui as="span" className={"org-name"}>{icon('crown')}<Ui as="b">{"公司直属"}</Ui><Ui as="small">{count(null)}{" 人"}</Ui></Ui></Ui> : ''}</Ui></>;
+  const rows = flatDepartments().map(d => {
+    const sub = d.depth > 1;
+    return <Ui as="div" className={`org-row${sub ? ' sub' : ''}`} style={sub ? { '--d': d.depth - 1 } : undefined} data-key={`org-${d.id}`} key={`org-${d.id}`}>{"\n      "}
+      <Ui as="span" className={"org-name"}>{sub ? icon('corner-down-right') : icon('building-2')}<Ui as="b">{esc(d.name)}</Ui><Ui as="small">{count(d.id)}{" 人"}</Ui></Ui>{"\n      "}
+      <Ui as="span" className={"org-mgr"}>{d.managerId ? <>{avatar(d.managerId, 'xs')}{esc(person(d.managerId).name)}</> : <Ui as="span" className={"muted"}>{"未设置负责人"}</Ui>}</Ui>{"\n      "}
+      <Ui as="span" className={"org-act"}>
+        {d.depth < MAX_DEPT_DEPTH ? <Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"add-dept"} data-parent={d.id}>{icon('plus')}{"下级部门"}</Ui> : ''}
+        <Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"edit-dept"} data-id={d.id}>{icon('pencil')}{"编辑"}</Ui>
+      </Ui>
+    </Ui>;
+  });
+  return <>
+    <Ui as="p" className={"muted"}>{"支持最多五级部门。部门负责人和“直属上级”两条线都会让上级看到下属的目标。"}</Ui>{"\n    "}
+    <Ui as="div" className={"toolbar"}><Ui as="span" className={"grow"} /><Ui as="button" type={"button"} className={"btn primary sm"} data-act={"add-dept"}>{icon('plus')}{"添加一级部门"}</Ui></Ui>{"\n    "}
+    <Ui as="div" className={"org-list"}>
+      {joinNodes(rows, '')}{"\n    "}
+      {people.some(p => p.departmentId === null) ? <Ui as="div" className={"org-row"}><Ui as="span" className={"org-name"}>{icon('crown')}<Ui as="b">{"公司直属"}</Ui><Ui as="small">{count(null)}{" 人"}</Ui></Ui></Ui> : ''}
+    </Ui>
+  </>;
 }
 
 // ---------- 规则 ----------
@@ -362,20 +470,24 @@ function archivedTab() {
   return <Ui as="div" className={"admin-list"}>{joinNodes(s.archived.map(a => <Ui as="div" className={"admin-row static"} data-key={`ar-${esc(a.id)}`} key={`ar-${esc(a.id)}`}>{icon(a.scope === 'personal' ? 'sprout' : 'target')}{"\n    "}<Ui as="span" className={"ar-name"}><Ui as="b">{esc(a.title)}</Ui><Ui as="small">{a.parentTitle ? `原属「${esc(a.parentTitle)}」 · ` : ''}{a.count > 1 ? `含 ${a.count - 1} 项拆解 · ` : ''}{esc(person(a.archivedBy).name)}{" "}{relTime(a.archivedAt)}{"归档"}</Ui></Ui>{"\n    "}<Ui as="button" type={"button"} className={"btn soft sm"} data-act={"restore-goal"} data-id={esc(a.id)}>{icon('undo-2')}{"恢复"}</Ui></Ui>), '')}</Ui>;
 }
 function dataTab() { return <DataTools />; }
+
 export default {
   title: () => '设置',
   enter(params, ctx) {
+    s.ctx = ctx;
     if (params.query?.show === 'inactive') {
       s.dept = 'inactive';
       s.q = '';
     }
-    if (params.tab === 'members' || params.tab === 'org') loadUsers(ctx);
+    if (params.tab === 'members' || !params.tab || params.tab === 'org') loadUsers(ctx);
     if (params.tab === 'archived') loadArchived(ctx);
   },
   onStore(kind, params, ctx) {
-    if (kind === 'load' && params.tab === 'members') loadUsers(ctx);
+    s.ctx = ctx;
+    if (kind === 'load' && (!params.tab || params.tab === 'members')) loadUsers(ctx);
   },
-  render(params) {
+  render(params, ctx) {
+    s.ctx = ctx;
     const tab = visibleTabs().some(([k]) => k === params.tab) ? params.tab : 'members';
     return <Ui as="div" className={"page admin"}>{"\n      "}<Ui as="header" className={"page-head"}><Ui as="div"><Ui as="h1">{"设置"}</Ui><Ui as="p" className={"lead"}>{"成员、组织和规则。改动会实时同步给所有人。"}</Ui></Ui></Ui>{"\n      "}<Ui as="nav" className={"tabs"} aria-label={"设置分类"}>{joinNodes(visibleTabs().map(([k, ic, l]) => <Ui as="a" href={`#/admin/${k}`} className={tab === k ? 'on' : ''}>{icon(ic)}{l}</Ui>), '')}</Ui>{"\n      "}<Ui as="div" className={"tab-body"} data-key={`admin-${tab}`} key={`admin-${tab}`}>{tab === 'members' ? membersTab() : tab === 'org' ? <>{orgTab()}<DepartmentRecovery /></> : tab === 'rules' ? rulesTab() : tab === 'archived' ? archivedTab() : dataTab()}</Ui>{"\n    "}</Ui>;
   },

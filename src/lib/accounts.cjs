@@ -13,6 +13,11 @@ async function verifyPassword(value, hash) {
   const actual = await scrypt(typeof value === 'string' && value.length <= 128 ? value : '', salt, 32);
   return /^[a-f0-9]{64}$/.test(expected || '') && crypto.timingSafeEqual(actual, Buffer.from(expected, 'hex')) && Boolean(hash);
 }
+function safeEqualDigest(rawValue, expectedHex) {
+  const actual = Buffer.from(digest(typeof rawValue === 'string' ? rawValue : ''), 'hex');
+  const expected = /^[a-f0-9]{64}$/.test(expectedHex || '') ? Buffer.from(expectedHex, 'hex') : Buffer.alloc(32);
+  return crypto.timingSafeEqual(actual, expected) && /^[a-f0-9]{64}$/.test(expectedHex || '');
+}
 function passwordValue(value, requireCondition) {
   requireCondition(typeof value === 'string' && value.length >= 10 && value.length <= 128, '密码长度应为 10 至 128 个字符。');
   return value;
@@ -37,4 +42,22 @@ async function issueToken(db, userId, actor) {
   await db.run("INSERT INTO account_tokens(token_hash,user_id,purpose,expires_at,created_by) VALUES (?,?,'password',?,?)", digest(token), userId, new Date(Date.now()+1800000).toISOString(), actor);
   return token;
 }
-module.exports = { hashPassword, verifyPassword, passwordValue, digest, setupCredential, issueToken };
+function encryptSecret(payload, keyHex) {
+  const key = Buffer.from(keyHex, 'hex');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(JSON.stringify(payload), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+}
+function decryptSecret(box, keyHex) {
+  try {
+    const [ivHex, tagHex, dataHex] = String(box || '').split(':');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]).toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+module.exports = { hashPassword, verifyPassword, safeEqualDigest, passwordValue, digest, setupCredential, issueToken, encryptSecret, decryptSecret };
