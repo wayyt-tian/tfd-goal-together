@@ -249,8 +249,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 8574,
-      "sha256": "77211c8836e7b8be9509bff17fc0f4d795025188ca65403faeb87f88742b164f"
+      "bytes": 9091,
+      "sha256": "55b2eac5c5303034cc720475ca9d98a83a0a8091307178b7f14b22e08379afe0"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
@@ -531,6 +531,31 @@
       "path": "docs/validation/formal-20261125/system-admin-data.png",
       "bytes": 230787,
       "sha256": "8009c321138e85b8acf2e58ceac15498ebcbbe49238580a6472469a8296df4cd"
+    },
+    {
+      "path": "docs/validation/goal-move-release-20261201/edit-draft-preserved-1366.png",
+      "bytes": 64835,
+      "sha256": "1f8644bcccda28af0f0f131c5e9bd76461cee6689d9c1b130b6392d4397eb9b3"
+    },
+    {
+      "path": "docs/validation/goal-move-release-20261201/move-conflict-1366.png",
+      "bytes": 105579,
+      "sha256": "22b5f431efd0b143ce2d2a0a72f1538774fea97cb1ff20a7c6e04246f764457f"
+    },
+    {
+      "path": "docs/validation/goal-move-release-20261201/move-preview-390.png",
+      "bytes": 111230,
+      "sha256": "c41a1b2760f5fa36e6601a6314eaa3478d30ac5964cfabe5576b496b3b06b06a"
+    },
+    {
+      "path": "docs/validation/goal-move-release-20261201/result.json",
+      "bytes": 9381,
+      "sha256": "92fce953c094c042065f9fb8296e58d95c0b0597eb15d033138dffd39cbb1136"
+    },
+    {
+      "path": "docs/validation/goal-move-release-20261201/上线结果.md",
+      "bytes": 5121,
+      "sha256": "2775c1153b1820f11cdecaca13a4464e6b44649520cbcda44b7e602c855c7bbd"
     },
     {
       "path": "docs/validation/mention-layout-release-20261125/result.json",
