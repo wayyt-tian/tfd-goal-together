@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/02_业务规则与权限.md",
-      "bytes": 13816,
-      "sha256": "7b0c475ba0c5dc24c317d811032d7d92c6a52237a2000a26e905d53a49b8b1b9"
+      "bytes": 14355,
+      "sha256": "7e081756b04a41bacb1eab8e7a578c505974f48e8158de8629905048cebdad83"
     },
     {
       "path": "docs/03_架构与代码地图.md",
@@ -194,8 +194,8 @@
     },
     {
       "path": "docs/04_数据模型与接口.md",
-      "bytes": 14138,
-      "sha256": "9ed1a3cb0b3cc60252c9f8a7b4e539ab1305a3bdc8a9454f70c73672447510cd"
+      "bytes": 14548,
+      "sha256": "fafcd20169ce22462897e5e8e759dd6242c37b5853519cfcc6af00fd6482427a"
     },
     {
       "path": "docs/05_本地开发与数据续接.md",
@@ -204,8 +204,8 @@
     },
     {
       "path": "docs/06_测试与回归.md",
-      "bytes": 3532,
-      "sha256": "0d0ba441db73af139cabe31c1820f451d6b5470b24f414feca3bd1d7a40bc0e4"
+      "bytes": 3975,
+      "sha256": "28eb4a9e702dfd1b6fb9a877726e17e74d000140243048630c4fbdcee6d50331"
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
@@ -259,8 +259,8 @@
     },
     {
       "path": "docs/17_角色操作与周会协同速查指南.md",
-      "bytes": 6310,
-      "sha256": "cc86bee139a80cdf264c0f48f0e61e6d02eab63ebb5c6389de781faab44369c5"
+      "bytes": 6415,
+      "sha256": "143a71ce66453809de02aac635936f93fc1685797ac5bcc33ece836595038df6"
     },
     {
       "path": "docs/examples/README.md",
@@ -819,8 +819,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1599,
-      "sha256": "60844d2ba3c8ce07512d5e26fd1de993684709ebce21af899425fdea7f2bd1ea"
+      "bytes": 1635,
+      "sha256": "c4fa3d167300bd3d5f6a8fd9607afaa4c95bed8d6bf88c4236018f6000d78532"
     },
     {
       "path": "scripts/import-contacts.cjs",
@@ -854,8 +854,8 @@
     },
     {
       "path": "src/application.cjs",
-      "bytes": 44782,
-      "sha256": "4cd8f989a773c85cccc9a3ad28db2bdfb38170d7d2afc7a295e7567b2da3f35c"
+      "bytes": 44915,
+      "sha256": "87fa95a2fb05bbd84071892ccd02cc800b29f5fe7c0233d7f9799204dc3835bd"
     },
     {
       "path": "src/db/backup.cjs",
@@ -909,8 +909,8 @@
     },
     {
       "path": "src/lib/goals.cjs",
-      "bytes": 97203,
-      "sha256": "69c8acf2e923d2bf618fd81e3d8570579033763a1e482de6aac0e681fd4e1df8"
+      "bytes": 103221,
+      "sha256": "ed6143001862b7cf086b76535466422dee86cd2880d98f367c7524dec132aa91"
     },
     {
       "path": "src/lib/management.cjs",
@@ -953,6 +953,11 @@
       "sha256": "79f6bb1a5b702a6e632b43fed8c0750d46fc73325780000b34ecc550a851ba76"
     },
     {
+      "path": "tests/browser/goal-move.cjs",
+      "bytes": 6374,
+      "sha256": "336583f52937a91eafffd530df5c9bbd91b5d8b33ea9276877026dafa862e965"
+    },
+    {
       "path": "tests/browser/help-focus.cjs",
       "bytes": 4928,
       "sha256": "7269e59cdd1f2460de373dd0571333fd2d288582bed47b8f44377ab132abb3db"
@@ -979,8 +984,8 @@
     },
     {
       "path": "tests/browser/workbench-upgrade.cjs",
-      "bytes": 10384,
-      "sha256": "c214d9d738f90cc1b4bb6021ed28e6dfd41e56f584032f7c41fe50214c60ac48"
+      "bytes": 13384,
+      "sha256": "3e1480224ead5b7fd790808edda000a18750bdac9da2231733a5ee88948940b4"
     },
     {
       "path": "tests/browser/workflows.cjs",
@@ -999,8 +1004,8 @@
     },
     {
       "path": "tests/test-all.cjs",
-      "bytes": 1547,
-      "sha256": "9d282da524b3e3b40be3fe636b408bcec0ddaf343fa463fa979c735691ee0437"
+      "bytes": 1560,
+      "sha256": "0b722a44041f7fd15e2843ad9e6ba95513621afa588ed03f52ad4c5a2d697d2c"
     },
     {
       "path": "tests/test-comment-edit.cjs",
@@ -1016,6 +1021,11 @@
       "path": "tests/test-formal.cjs",
       "bytes": 17188,
       "sha256": "ba1f5753989a11ba35377b350936e2ce7165c32535f338d35f87f52e90384546"
+    },
+    {
+      "path": "tests/test-goal-move.cjs",
+      "bytes": 6334,
+      "sha256": "c6f48cb419207ec7ddae7a1803d3920a4ac1201a5f3ec61abe35230776a92fad"
     },
     {
       "path": "tests/test-goals.cjs",
@@ -1069,8 +1079,8 @@
     },
     {
       "path": "tests/test-workbench-upgrade.cjs",
-      "bytes": 21617,
-      "sha256": "0c6b594dcfd5f17fe1be64d46771e1c1a6f4e84cf2de9e22589c1ce3389f9002"
+      "bytes": 28432,
+      "sha256": "2c9c38e972ccd8977eb7a2d070b4fd78edc0bebfce300ef5cb497262e3d49ad3"
     },
     {
       "path": "tools/check-container.cjs",
@@ -1099,8 +1109,8 @@
     },
     {
       "path": "web/css/app.css",
-      "bytes": 99636,
-      "sha256": "ceecf6154f4aa17a11e8e51d6554cde8bfb7cd0b66b62121dc792f04578ebc8f"
+      "bytes": 101102,
+      "sha256": "043c700e85ad0267ea3134e6818c486ca20fb49f3a250c351c6e062d84788007"
     },
     {
       "path": "web/css/mentions.css",
@@ -1124,8 +1134,8 @@
     },
     {
       "path": "web/js/forms.jsx",
-      "bytes": 45145,
-      "sha256": "476fcb87cb05bd3c233ee045b61b1632a6f9b5133866cb065ab3352886a8d0bb"
+      "bytes": 58636,
+      "sha256": "a697c4036aaf232c4e70bea2b026c637543de994189bf287ec68a90ebec1939d"
     },
     {
       "path": "web/js/icons.jsx",
@@ -1139,8 +1149,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 20496,
-      "sha256": "e8d9ed45d2deaded8467f24791e6795b3e82938c6320b5061e1fcc1ec363489e"
+      "bytes": 20560,
+      "sha256": "e8d04c42949110a47673de631d86212927ba054ba7df369b4a5ed6ce52007ab7"
     },
     {
       "path": "web/js/mentions.jsx",
@@ -1209,18 +1219,18 @@
     },
     {
       "path": "web/js/views/cards.jsx",
-      "bytes": 15345,
-      "sha256": "90ab32b5456ab9753df74d5261bec91909aacdbfd83a4641f1f41f94d7d2ad96"
+      "bytes": 15664,
+      "sha256": "14e19f29125f47cd596b0a0b6deb1cd4989bc79669d021163b1a33f260afa3a2"
     },
     {
       "path": "web/js/views/feed.jsx",
-      "bytes": 13663,
-      "sha256": "8866ef46735d1e14dedef606cfabadfbe5e642468675d5e8dac7420cb8647e86"
+      "bytes": 14422,
+      "sha256": "149f04a83c9ba7324bb806d9145418b14100d8566ee31cc6eaeb31af488a426f"
     },
     {
       "path": "web/js/views/goal.jsx",
-      "bytes": 27261,
-      "sha256": "02aaa240db7d007878dc07b569fb235321423333de4369fcc54bdbd729c33fe1"
+      "bytes": 27406,
+      "sha256": "102715eabfd715719861cba2b1e6bbbefccecd03b2183a915105f9fcbc18f5a7"
     },
     {
       "path": "web/js/views/home.jsx",

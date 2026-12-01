@@ -827,7 +827,7 @@ const handle = async (request, response) => {
       if (write) {
         if (request.method !== 'GET' && !(request.headers['content-type'] || '').startsWith('application/json')) throw new RequestError(415, '请求需要使用 JSON 格式。');
         const body = request.method === 'GET' ? {} : await readBody(request);
-        if (/^\/api\/(users|departments|settings|setup|admin|account)/.test(pathname)) lock = 'organization';else {
+        if (/^\/api\/(users|departments|settings|setup|admin|account)/.test(pathname) || request.method === 'PATCH' && /^\/api\/goals\/[^/]+$/.test(pathname) && (body.parentId !== undefined || body.scope !== undefined)) lock = 'organization';else {
           let target = pathname.match(/^\/api\/goals\/([^/]+)/)?.[1] || body.parentId;
           const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/(?:void|rewrite|recognize)/);
           if (checkin) target = (await database.one('SELECT goal_id FROM checkins WHERE id=?', checkin[1]))?.goal_id;

@@ -330,6 +330,10 @@ a.live:hover { background: #fff; }
 .crow-num .nums { justify-content: flex-end; }
 .crow-num .nums b { font-size: 18px; }
 .crow-num .nums .pct { margin-left: 8px; }
+.crow-tail { display: inline-flex; align-items: center; gap: 8px; }
+.crow-move { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line-2); background: #FFFCFA; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.crow-move .i { width: 13px; height: 13px; }
+.crow-move:hover { background: var(--brand-soft); border-color: #F5C3A4; color: var(--brand-ink); }
 .chev { color: #C9BDB1; display: inline-flex; }
 
 /* 全部层级 */
@@ -890,7 +894,9 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
   .crow { grid-template-columns: auto minmax(0, 1fr) auto; padding: 12px 12px; gap: 10px 12px; }
   .crow-num { grid-column: 2; grid-row: 2; text-align: left; margin-top: -4px; }
   .crow-num .nums { justify-content: flex-start; }
-  .crow > .chev { grid-column: 3; grid-row: 1 / 3; }
+  .crow > .crow-tail { grid-column: 3; grid-row: 1 / 3; gap: 6px; }
+  .crow-move { padding: 0 7px; height: 28px; }
+  .crow-move span { display: none; }
   .ol-row { padding-left: calc(6px + var(--d, 0) * 14px); gap: 6px; }
   .ol-bar { width: 52px; }
   .ol-pct { width: 38px; font-size: 12px; }
@@ -1177,3 +1183,12 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
 /* 并发更正保留原草稿，明确展示新内容后由本人选择继续。 */
 .impact-conflict { padding: 12px; background: var(--surface-soft, #fff6eb); border-radius: 12px; overflow-wrap: anywhere; }
 .impact-conflict p { margin: 0 0 10px; }
+
+/* 调整目标所属路径弹层 */
+.move-entry-bar { justify-content: space-between; margin-top: 0; }
+.move-list { max-height: 300px; overflow-y: auto; padding: 2px; border: 1px solid var(--line); border-radius: 14px; background: #FFFEFD; }
+.move-preview { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: #FFF8F2; border: 1px solid #F7D8BF; animation: fade-in .18s ease-out; }
+.move-preview-path { display: flex; align-items: flex-start; gap: 7px; font-size: 13.5px; color: var(--ink-2); word-break: break-word; }
+.move-preview-path .i { width: 15px; height: 15px; color: var(--brand); margin-top: 2px; flex: none; }
+.move-preview-path b { color: var(--brand-ink); }
+.move-align-row { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed #EED6C2; }

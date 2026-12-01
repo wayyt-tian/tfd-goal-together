@@ -98,7 +98,7 @@ export function childRow(g, parent) {
           compact: true
         })}</Ui>{"\n      "}<Ui as="div" className={"crow-meta"}>{sub}</Ui>{"\n      "}{s.blocker && s.status !== 'done' ? <Ui as="div" className={"crow-blocker"}>{icon('life-buoy')}{esc(s.blocker)}</Ui> : ''}{"\n      "}{bar(s, {
         size: 'sm'
-      })}{"\n    "}</Ui>{"\n    "}<Ui as="div" className={"crow-num"}>{numbers(g)}</Ui>{"\n    "}<Ui as="span" className={"chev"}>{icon('chevron-right')}</Ui>{"\n  "}</Ui>;
+      })}{"\n    "}</Ui>{"\n    "}<Ui as="div" className={"crow-num"}>{numbers(g)}</Ui>{"\n    "}<Ui as="div" className={"crow-tail"}>{g.perms?.core ? <Ui as="button" type={"button"} className={"crow-move lift"} data-act={"move-goal"} data-id={esc(g.id)} title={"调整所属上级路径"} aria-label={`调整「${esc(g.title)}」所属路径`}>{icon('folder-tree')}<Ui as="span">{"移路径"}</Ui></Ui> : null}<Ui as="span" className={"chev"}>{icon('chevron-right')}</Ui></Ui>{"\n  "}</Ui>;
 }
 
 // 全部层级：一屏看清整条拆解路径

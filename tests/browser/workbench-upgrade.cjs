@@ -1,5 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { chromium } = require('@playwright/test');
 const { startServer, ok, run } = require('../test-helpers.cjs');
 
@@ -21,6 +23,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
       await page.waitForTimeout(80);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       assert.equal(overflow, false, `${label} 在 ${w}px 视口出现横向溢出`);
+      if (label === '调整所属路径弹层') { const dir=path.resolve('test-results/goal-move'); fs.mkdirSync(dir,{recursive:true}); await dialog().screenshot({path:path.join(dir,`move-picker-${w}.png`)}); }
     }
     await page.setViewportSize({ width: 1366, height: 900 });
   };
@@ -161,6 +164,43 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await page.waitForTimeout(250);
         await dialog().locator('[data-handover-submit]').click();
         await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+        // 目标拆解路径调整：将顶层误挂的「858、9923完成素材基建」一键归入同层子目标下
+        await page.goto(server.origin + '/#/map');
+        await page.waitForSelector('.star a.cover');
+        await page.locator('.star a.cover').first().click();
+        await page.waitForSelector('.page.goal-page .rows .crow');
+        await assertNoOverflow('目标详情拆解路径移路径入口');
+
+        // 在当前顶层目标下新建一项关键动作「858、9923完成素材基建」
+        await page.locator('.split-menu > summary').click();
+        await page.locator('.split-menu [data-act=new-goal]').click();
+        await page.waitForSelector('dialog[open]');
+        await dialog().locator('[data-kind=action]').click();
+        await dialog().locator('[name=title]').fill('858、9923完成素材基建');
+        await dialog().locator('[data-submit]').click();
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+        await page.waitForSelector('.crow:has-text("858、9923完成素材基建")');
+
+        // 点击该行的「移路径」，通过「快捷调整（同层归入）」直接移入第一个同层子目标下
+        const siblingRow = page.locator('.crow').filter({ hasNotText: '858、9923完成素材基建' }).first();
+        const siblingTitle = (await siblingRow.locator('.crow-title b').innerText()).trim();
+        const misplacedRow = page.locator('.crow').filter({ hasText: '858、9923完成素材基建' }).first();
+        await misplacedRow.locator('[data-act=move-goal]').click();
+        await page.waitForSelector('dialog[open] [data-move-quick]');
+        await assertNoOverflow('调整所属路径弹层');
+
+        await dialog().locator('[data-move-quick] [data-move-parent]').filter({ hasText: siblingTitle }).first().click();
+        await page.waitForSelector('dialog[open] [data-move-preview]');
+        assert.match(await dialog().locator('[data-move-preview]').innerText(), new RegExp(siblingTitle));
+        await dialog().locator('[data-submit]').click();
+        await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+
+        // 原顶层「下一层」列表已移除该项，进入同层目标后可在其「拆解路径」下看到该项
+        await page.waitForFunction(() => ![...document.querySelectorAll('.crow .crow-title b')].some(el => el.textContent.includes('858、9923完成素材基建')));
+        await page.locator('.crow').filter({ hasText: siblingTitle }).first().locator('a.cover').click();
+        await page.waitForSelector('.crow:has-text("858、9923完成素材基建")');
+        await assertNoOverflow('归入同层目标后的下级详情页');
 
         assert.deepEqual(errors, []);
       }]

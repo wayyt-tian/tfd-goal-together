@@ -352,6 +352,137 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
         assert.equal(ok(await call('owner', 'GET', `/api/goals/${rollupChild}`)).goal.ownerId, ids.peer);
         assert.equal(ok(await call('owner', 'GET', `/api/goals/${driverMeasureChild}`)).goal.ownerId, ids.peer);
         assert.equal(ok(await call('owner', 'GET', `/api/goals/${doneGoal}`)).goal.ownerId, ids.ic);
+      }],
+
+      ['目标所属上级路径调整：同层归入、双端汇总重算、子树范围继承、环路与6层上限防护', async () => {
+        const shortVideoGoal = ok(await call('owner', 'POST', '/api/goals', {
+          parentId: northStar,
+          kind: 'measure',
+          title: '自制短带',
+          unit: '万元',
+          target: 300,
+          alignMode: 'rollup',
+          ownerId: ids.lead
+        })).result.id;
+
+        const assetInfraGoal = ok(await call('owner', 'POST', '/api/goals', {
+          parentId: northStar,
+          kind: 'action',
+          title: '858、9923完成素材基建',
+          ownerId: ids.peer
+        })).result.id;
+
+        const rootBefore = ok(await call('owner', 'GET', `/api/goals/${northStar}`)).goal;
+        const videoBefore = ok(await call('owner', 'GET', `/api/goals/${shortVideoGoal}`)).goal;
+        assert.equal(videoBefore.stat.childCount, 0);
+        assert.equal(videoBefore.stat.driverCount, 0);
+
+        const assetVer = ok(await call('owner', 'GET', `/api/goals/${assetInfraGoal}`)).goal.version;
+        // 非分配人/非上级的普通执行人或无关协作者无权擅自挪动组织拆解路径
+        assert.equal((await call('peer', 'PATCH', `/api/goals/${assetInfraGoal}`, {
+          version: assetVer,
+          parentId: shortVideoGoal
+        })).status, 403);
+        assert.equal((await call('collab', 'PATCH', `/api/goals/${assetInfraGoal}`, {
+          version: assetVer,
+          parentId: shortVideoGoal
+        })).status, 403);
+
+        // 环路防护：不能移入自身或自身下级
+        const rootVer = rootBefore.version;
+        assert.equal((await call('owner', 'PATCH', `/api/goals/${northStar}`, {
+          version: rootVer,
+          parentId: shortVideoGoal
+        })).status, 400);
+        assert.equal((await call('owner', 'PATCH', `/api/goals/${shortVideoGoal}`, {
+          version: videoBefore.version,
+          parentId: shortVideoGoal
+        })).status, 400);
+
+        // 直属上级（lead）将误挂在顶层的「858、9923完成素材基建」归入同层「自制短带」下
+        const beforeMoveSeq = ok(await call('owner', 'GET', '/api/bootstrap')).data.seq;
+        ok(await call('lead', 'PATCH', `/api/goals/${assetInfraGoal}`, {
+          version: assetVer,
+          parentId: shortVideoGoal
+        }));
+
+        const movedAsset = ok(await call('owner', 'GET', `/api/goals/${assetInfraGoal}`)).goal;
+        const rootAfter = ok(await call('owner', 'GET', `/api/goals/${northStar}`)).goal;
+        const videoAfter = ok(await call('owner', 'GET', `/api/goals/${shortVideoGoal}`)).goal;
+        assert.equal(movedAsset.parentId, shortVideoGoal);
+        assert.equal(movedAsset.alignMode, 'driver');
+        assert.equal(rootAfter.stat.driverCount, rootBefore.stat.driverCount - 1);
+        assert.equal(videoAfter.stat.childCount, 1);
+        assert.equal(videoAfter.stat.driverCount, 1);
+
+        // 增量同步同时覆盖旧父级、新父级与被移动目标，并生成带前后路径标题的动态
+        const delta = ok(await call('owner', 'GET', `/api/delta?since=${beforeMoveSeq}`));
+        const changedIds = new Set(delta.goals.map(g => g.id));
+        assert.ok(changedIds.has(assetInfraGoal) && changedIds.has(northStar) && changedIds.has(shortVideoGoal));
+        const moveEv = delta.events.find(e => e.type === 'goal.updated' && e.goalId === assetInfraGoal);
+        assert.ok(moveEv);
+        assert.equal(moveEv.data.fromParentTitle, '12月全域成交额');
+        assert.equal(moveEv.data.toParentTitle, '自制短带');
+
+        // 同单位量化子目标跨父级迁移：旧父级扣减份额与数值，新父级累加并在跨越100%时触发达成事件
+        const subMeasure = ok(await call('owner', 'POST', '/api/goals', {
+          parentId: northStar,
+          kind: 'measure',
+          title: '爆款单品短带专场',
+          unit: '万元',
+          target: 300,
+          alignMode: 'rollup',
+          startDate: '2026-12-01',
+          endDate: '2026-12-31',
+          ownerId: ids.peer
+        })).result.id;
+        ok(await call('peer', 'POST', `/api/goals/${subMeasure}/checkins`, { value: 300, note: '专场爆发达成', date: '2026-12-20' }));
+        const subMeasureVer = ok(await call('owner', 'GET', `/api/goals/${subMeasure}`)).goal.version;
+        ok(await call('owner', 'PATCH', `/api/goals/${subMeasure}`, {
+          version: subMeasureVer,
+          parentId: shortVideoGoal,
+          alignMode: 'rollup'
+        }));
+        const videoDone = ok(await call('owner', 'GET', `/api/goals/${shortVideoGoal}`)).goal;
+        assert.equal(videoDone.stat.assigned, 300);
+        assert.equal(videoDone.stat.value, 300);
+        assert.equal(videoDone.stat.status, 'done');
+
+        // 自主目标（含下级子树与 alignId）归入公司目标下时，自动清除挂靠并将整棵子树切换为 company 范围
+        const personalRoot = ok(await call('lead', 'POST', '/api/goals', {
+          scope: 'personal',
+          kind: 'action',
+          title: '虚构自主测款实验',
+          alignId: northStar,
+          startDate: '2026-12-01',
+          endDate: '2026-12-31',
+          ownerId: ids.lead
+        })).result.id;
+        const personalLeaf = ok(await call('lead', 'POST', '/api/goals', {
+          parentId: personalRoot,
+          kind: 'action',
+          title: '虚构自主子步骤',
+          ownerId: ids.lead
+        })).result.id;
+        const pRootGoal = ok(await call('lead', 'GET', `/api/goals/${personalRoot}`)).goal;
+        ok(await call('lead', 'PATCH', `/api/goals/${personalRoot}`, {
+          version: pRootGoal.version,
+          parentId: shortVideoGoal
+        }));
+        const pRootAfter = ok(await call('lead', 'GET', `/api/goals/${personalRoot}`)).goal;
+        const pLeafAfter = ok(await call('lead', 'GET', `/api/goals/${personalLeaf}`)).goal;
+        assert.equal(pRootAfter.scope, 'company');
+        assert.equal(pRootAfter.alignId, null);
+        assert.equal(pLeafAfter.scope, 'company');
+
+        // 6 层深度上限防护：personalRoot 含子目标共 2 层，不可挂到第 5 层目标下面（5 + 2 = 7 > 6）
+        const l3 = ok(await call('owner', 'POST', '/api/goals', { parentId: shortVideoGoal, kind: 'action', title: '层级3', ownerId: 1 })).result.id;
+        const l4 = ok(await call('owner', 'POST', '/api/goals', { parentId: l3, kind: 'action', title: '层级4', ownerId: 1 })).result.id;
+        const l5 = ok(await call('owner', 'POST', '/api/goals', { parentId: l4, kind: 'action', title: '层级5', ownerId: 1 })).result.id;
+        assert.equal((await call('owner', 'PATCH', `/api/goals/${personalRoot}`, {
+          version: pRootAfter.version,
+          parentId: l5
+        })).status, 400);
       }]
     ]);
     assert.equal(s.serverErrors(), '');

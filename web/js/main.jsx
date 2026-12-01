@@ -5,7 +5,7 @@ import { store, subscribe, load, sync, setLive, setOnline, setCheer, setInlineOp
 import { validMonth, shiftMonth } from './period.js';
 import { monthFilter } from './month-filter.jsx';
 import { esc, icon, avatar, toast, celebrate, $, sheet } from "./ui.jsx";
-import { openNewGoal, openCheckin, openSplit, openEdit, toggleJoin, reopen, cheer, voidCheckin } from "./forms.jsx";
+import { openNewGoal, openCheckin, openSplit, openEdit, openMoveGoal, toggleJoin, reopen, cheer, voidCheckin } from "./forms.jsx";
 import { leaveMode } from "./modes.jsx";
 import { renderAuth } from "./views/auth.jsx";
 import home from "./views/home.jsx";
@@ -293,6 +293,7 @@ const ACTIONS = {
   }),
   split: el => openSplit(el.dataset.id),
   edit: el => openEdit(el.dataset.id),
+  'move-goal': el => openMoveGoal(el.dataset.id),
   join: el => toggleJoin(el.dataset.id),
   reopen: el => reopen(el.dataset.id),
   cheer: el => cheer(Number(el.dataset.seq), el),

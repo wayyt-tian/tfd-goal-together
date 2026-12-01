@@ -293,6 +293,16 @@ function createGoalDomain(ctx) {
     }
     return out;
   }
+  function subtreeHeight(m, goal) {
+    // 已归档下级仍保留原父级，未来恢复时也必须符合层级上限。
+    const allKids = new Map();
+    for (const node of m.goals.values()) if (node.parent_id) {
+      if (!allKids.has(node.parent_id)) allKids.set(node.parent_id, []);
+      allKids.get(node.parent_id).push(node);
+    }
+    const height = node => 1 + Math.max(0, ...(allKids.get(node.id) || []).map(height));
+    return height(goal);
+  }
   const depthOf = (m, goal) => ancestors(m, goal).length + 1;
   const rootOf = (m, goal) => ancestors(m, goal).pop() || goal;
 
@@ -448,6 +458,14 @@ function createGoalDomain(ctx) {
   }
   function publicEvent(user, row, cheerCounts, mine, reactions = new Map()) {
     const payload = JSON.parse(row.payload || '{}');
+    if (row.type === 'goal.updated' && payload.changes?.parentId) {
+      const m = model();
+      for (const [index, key] of [[0, 'fromParentTitle'], [1, 'toParentTitle']]) {
+        const id = payload.changes.parentId[index];
+        const related = id && m.goals.get(id);
+        if (id && !(related && (user.role === 'owner' || canSee(user, related)))) payload[key] = null;
+      }
+    }
     const withdrawnComment = row.type === 'checkin.created' && payload.comment === true && payload.voided === true;
     if (withdrawnComment && row.actor_id !== user.id) {
       payload.note = '';
@@ -820,8 +838,9 @@ function createGoalDomain(ctx) {
     requireCondition(typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e12, `${label}需要是有效数字。`);
     return round4(value);
   }
-  function normalizeGoalInput(user, body, existing, parent, m) {
-    const scope = existing ? existing.scope : parent ? parent.scope : body.scope === 'company' ? 'company' : 'personal';
+  function normalizeGoalInput(user, body, existing, parent, m, nextScope = null) {
+    const scope = nextScope || (existing ? existing.scope : parent ? parent.scope : body.scope === 'company' ? 'company' : 'personal');
+    const hasParent = Boolean(parent);
     const kind = body.kind !== undefined ? body.kind : existing ? existing.kind : 'measure';
     requireCondition(['measure', 'action'].includes(kind), '目标类型只能是“有数字”或“做完就行”。');
     const title = body.title !== undefined ? cleanText(body.title, 60) : existing?.title;
@@ -845,6 +864,8 @@ function createGoalDomain(ctx) {
       if (parent && parent.kind === 'measure' && alignMode === 'rollup') {
         requireCondition(kind === 'measure' && unit === parent.unit, '与上级单位不同或做完就行的子目标，将作为支撑指标或关键动作（不计入上级总额）。');
       }
+    } else if (!hasParent) {
+      alignMode = 'rollup';
     } else if (existing) {
       alignMode = existing.align_mode || 'rollup';
       if (parent && parent.kind === 'measure' && (kind !== 'measure' || unit !== parent.unit)) alignMode = 'driver';
@@ -870,9 +891,14 @@ function createGoalDomain(ctx) {
     const departments = new Set(allDepartments().map(d => d.id));
     orgIds = [...new Set(orgIds.map(Number))];
     requireCondition(orgIds.every(id => departments.has(id)), '请选择现有的组织。');
-    let alignId = body.alignId !== undefined ? body.alignId || null : existing?.align_id || null;
+    let alignId;
+    if (body.alignId !== undefined) {
+      alignId = body.alignId || null;
+    } else {
+      alignId = scope === 'personal' && !hasParent ? existing?.align_id || null : null;
+    }
     if (alignId) {
-      requireCondition(scope === 'personal' && !(existing?.parent_id || parent), '只有最上层的自主目标可以挂靠到组织目标。');
+      requireCondition(scope === 'personal' && !hasParent, '只有最上层的自主目标可以挂靠到组织目标。');
       const align = m.goals.get(alignId);
       requireCondition(align && !align.archived_at && align.scope === 'company' && (canSee(user, align) || canSee(userById(ownerId), align)), '挂靠的组织目标不存在或你看不到它。');
     }
@@ -1033,55 +1059,128 @@ function createGoalDomain(ctx) {
       ownerId: goal.owner_id
     }[key]));
     if (touchesCore) requireCondition(canEditCore(user, goal, m), '目标值、单位和负责人由分配这个目标的人调整；你可以在进展里说明情况。', 403);
-    const parent = goal.parent_id ? m.goals.get(goal.parent_id) : null;
-    const input = normalizeGoalInput(user, body, goal, parent, m);
+    const oldParent = goal.parent_id ? m.goals.get(goal.parent_id) : null;
+    const oldAncestors = ancestors(m, goal);
+    const subtree = descendants(m, goal);
+    let nextParent = oldParent;
+    let nextScope = goal.scope;
+    let parentChanged = false;
+    if (body.parentId !== undefined) {
+      requireCondition(body.parentId === null || body.parentId === '' || typeof body.parentId === 'string' && /^[A-Za-z0-9-]{1,80}$/.test(body.parentId), '目标上级编号无效。');
+      const requestedParentId = body.parentId || null;
+      parentChanged = requestedParentId !== (goal.parent_id || null);
+      if (parentChanged || requestedParentId === null && body.scope !== undefined && body.scope !== goal.scope) {
+        requireCondition(canEditCore(user, goal, m), '只有分配人、上级目标负责人或公司负责人可以调整目标所属路径。', 403);
+        if (requestedParentId) {
+          nextParent = m.goals.get(requestedParentId);
+          requireCondition(nextParent && !nextParent.archived_at && canSee(user, nextParent), '目标上级不存在或你看不到它。', 404);
+          const subtreeIds = new Set([goal.id, ...subtree.map(d => d.id)]);
+          requireCondition(!subtreeIds.has(nextParent.id), '不能把目标移到它自己或它的下级目标下面。', 400);
+          requireCondition(canAddChild(user, nextParent, m), '只有目标上级路径的负责人、协作者或上级可以把目标归入它下面。', 403);
+          const height = subtreeHeight(m, goal);
+          requireCondition(depthOf(m, nextParent) + height <= MAX_DEPTH, `移动后层级将超过 ${MAX_DEPTH} 层上限（含已归档下级共 ${height} 层）。`, 400);
+          nextScope = nextParent.scope;
+        } else {
+          nextParent = null;
+          const targetScope = body.scope !== undefined ? String(body.scope) : user.role === 'owner' && goal.scope === 'company' ? 'company' : 'personal';
+          requireCondition(['company', 'personal'].includes(targetScope), '目标范围无效。');
+          if (targetScope === 'company') {
+            requireCondition(user.role === 'owner', '只有公司负责人可以将目标设为公司顶层目标；你可以转为个人自主目标或归入其他上级目标下。', 403);
+          } else {
+            const nextOwnerId = body.ownerId !== undefined ? Number(body.ownerId) : goal.owner_id;
+            requireCondition(user.role === 'owner' || nextOwnerId === user.id || teamOf(user.id).team.has(nextOwnerId), '只能将自己或团队成员负责的目标转为独立自主目标。', 403);
+          }
+          nextScope = targetScope;
+        }
+      }
+    }
+    const input = normalizeGoalInput(user, body, goal, nextParent, m, nextScope);
     if (input.kind !== goal.kind) requireCondition(!(m.kids.get(goal.id) || []).length && !(await db.one('SELECT 1 FROM checkins WHERE goal_id=? AND value IS NOT NULL AND voided_at IS NULL', goal.id)), '已经有进展或子目标的目标不能切换类型。');
+    const nextParentId = nextParent ? nextParent.id : null;
     const changes = {};
     const compare = {
-      title: goal.title,
-      note: goal.note,
-      unit: goal.unit,
-      target: goal.target,
-      alignMode: goal.align_mode || 'rollup',
-      guardrail: goal.guardrail || '',
-      challengeLevel: goal.challenge_level || 'committed',
-      startDate: goal.start_date,
-      endDate: goal.end_date,
-      ownerId: goal.owner_id,
-      kind: goal.kind,
-      alignId: goal.align_id,
-      orgIds: goal.orgIds,
-      memberIds: goal.members
+      parentId: [goal.parent_id || null, nextParentId],
+      scope: [goal.scope, input.scope],
+      title: [goal.title, input.title],
+      note: [goal.note, input.note],
+      unit: [goal.unit, input.unit],
+      target: [goal.target, input.target],
+      alignMode: [goal.align_mode || 'rollup', input.alignMode],
+      guardrail: [goal.guardrail || '', input.guardrail],
+      challengeLevel: [goal.challenge_level || 'committed', input.challengeLevel],
+      startDate: [goal.start_date, input.startDate],
+      endDate: [goal.end_date, input.endDate],
+      ownerId: [goal.owner_id, input.ownerId],
+      kind: [goal.kind, input.kind],
+      alignId: [goal.align_id, input.alignId],
+      orgIds: [goal.orgIds, input.orgIds],
+      memberIds: [goal.members, input.memberIds]
     };
-    for (const [key, old] of Object.entries(compare)) if (JSON.stringify(old) !== JSON.stringify(input[key])) changes[key] = [old, input[key]];
+    for (const [key, [oldVal, newVal]] of Object.entries(compare)) if (JSON.stringify(oldVal) !== JSON.stringify(newVal)) changes[key] = [oldVal, newVal];
     if (!Object.keys(changes).length) return {
       id: goal.id,
       seq: currentSeq(),
       unchanged: true
     };
+    let nextSort = goal.sort;
+    if (parentChanged) {
+      const nextSiblings = nextParent ? (m.kids.get(nextParent.id) || []).filter(s => s.id !== goal.id) : [];
+      nextSort = nextSiblings.length ? Math.max(...nextSiblings.map(s => s.sort)) + 1 : 0;
+    }
     const at = now();
-    const updated = await db.run(`UPDATE goals SET kind=?,title=?,note=?,unit=?,target=?,align_mode=?,guardrail=?,challenge_level=?,start_date=?,end_date=?,owner_id=?,org_ids=?,align_id=?,updated_at=?,version=version+1 WHERE id=? AND version=?`, input.kind, input.title, input.note, input.unit, input.target, input.alignMode, input.guardrail, input.challengeLevel, input.startDate, input.endDate, input.ownerId, JSON.stringify(input.orgIds), input.alignId, at, goal.id, body.version);
+    const updated = await db.run(`UPDATE goals SET parent_id=?,scope=?,sort=?,kind=?,title=?,note=?,unit=?,target=?,align_mode=?,guardrail=?,challenge_level=?,start_date=?,end_date=?,owner_id=?,org_ids=?,align_id=?,updated_at=?,version=version+1 WHERE id=? AND version=?`, nextParentId, input.scope, nextSort, input.kind, input.title, input.note, input.unit, input.target, input.alignMode, input.guardrail, input.challengeLevel, input.startDate, input.endDate, input.ownerId, JSON.stringify(input.orgIds), input.alignId, at, goal.id, body.version);
     requireCondition(updated.rowCount === 1, '目标已被其他同事修改，请载入最新内容后重试。', 409);
+    if (input.scope !== goal.scope) {
+      await db.run('WITH RECURSIVE sub AS (SELECT id FROM goals WHERE parent_id=? UNION ALL SELECT g.id FROM goals g JOIN sub s ON g.parent_id=s.id) UPDATE goals SET scope=?, align_id=NULL, updated_at=?, version=version+1 WHERE id IN (SELECT id FROM sub)', goal.id, input.scope, at);
+    }
     if (changes.memberIds) {
       await db.run('DELETE FROM goal_members WHERE goal_id=?', goal.id);
       const add = 'INSERT INTO goal_members(goal_id,user_id,added_by,added_at) VALUES (?,?,?,?)';
       for (const id of input.memberIds) await db.run(add, goal.id, id, user.id, at);
     }
     const added = changes.memberIds ? input.memberIds.filter(id => !goal.members.includes(id)) : [];
-    const summary = Object.fromEntries(Object.entries(changes).filter(([key]) => !['note', 'orgIds'].includes(key)));
+    const summary = Object.fromEntries(Object.entries(changes).filter(([key]) => !['note', 'orgIds', ...(changes.parentId ? ['scope'] : [])].includes(key)));
     const seq = await emit(user.id, 'goal.updated', goal.id, null, {
       title: input.title,
       changes: summary,
       unit: input.unit,
+      scope: input.scope,
+      ...(changes.parentId ? {
+        fromParentTitle: oldParent?.title || null,
+        toParentTitle: nextParent?.title || null
+      } : {}),
       ownerIds: [...(changes.ownerId ? [input.ownerId] : []), ...added]
     });
-    const affected = [goal.id, ...ancestors(m, goal).map(a => a.id)];
-    if (changes.ownerId || changes.memberIds) affected.push(...descendants(m, goal).map(d => d.id));
+    const nextAncestors = nextParent ? [nextParent, ...ancestors(m, nextParent)] : [];
+    const affected = [goal.id, ...oldAncestors.map(a => a.id), ...nextAncestors.map(a => a.id)];
+    if (parentChanged || changes.scope || changes.ownerId || changes.memberIds) affected.push(...subtree.map(d => d.id));
     if (changes.alignId) affected.push(...[goal.align_id, input.alignId].filter(Boolean));
     await touch(affected, seq);
+    let achievedSeq = null;
+    if (parentChanged || changes.alignMode || changes.target || changes.unit) {
+      db.context().previousModel = db.context().model;
+      db.context().model = null;
+      await prepareModel();
+      const after = model();
+      const freshGoal = after.goals.get(goal.id);
+      for (const a of freshGoal ? ancestors(after, freshGoal) : []) {
+        const prev = m.stats.get(a.id),
+          next = after.stats.get(a.id);
+        if (a.kind === 'measure' && a.target > 0 && prev && next && prev.value < a.target && next.value >= a.target - 1e-9) {
+          achievedSeq = await emit(user.id, 'goal.achieved', a.id, goal.id, {
+            title: a.title,
+            total: next.value,
+            target: a.target,
+            unit: a.unit,
+            via: input.title
+          });
+          await touch([a.id, ...ancestors(after, a).map(x => x.id)], achievedSeq);
+        }
+      }
+    }
     return {
       id: goal.id,
-      seq
+      seq: achievedSeq || seq
     };
   }
   async function joinGoal(user, goalId, body) {

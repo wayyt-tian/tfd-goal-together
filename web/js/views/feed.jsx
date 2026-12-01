@@ -27,6 +27,8 @@ export async function feedSeed() {
 const goalLink = (e, text) => e.goalId && getGoal(e.goalId) ? <Ui as="a" href={`#/g/${esc(e.goalId)}`} className={"glink"}>{text}</Ui> : <Ui as="span" className={"glink gone"}>{text}</Ui>;
 function fieldName(key) {
   return {
+    parentId: '所属路径',
+    scope: '目标范围',
     title: '名称',
     target: '目标值',
     unit: '单位',
@@ -41,7 +43,15 @@ function fieldName(key) {
     memberIds: '协作者'
   }[key] || key;
 }
-function changeText(key, [from, to], unit) {
+function changeText(key, [from, to], unit, data) {
+  if (key === 'parentId') {
+    const fromTitle = data?.fromParentTitle || (from ? getGoal(from)?.title : '');
+    const toTitle = data?.toParentTitle || (to ? getGoal(to)?.title : '');
+    if (from && to) return <>{"所属路径从「"}{esc(fromTitle || '原上级')}{"」移入「"}<Ui as="b">{esc(toTitle || '新上级')}</Ui>{"」下"}</>;
+    if (!from && to) return <>{"归入「"}<Ui as="b">{esc(toTitle || '上级目标')}</Ui>{"」下"}</>;
+    return data?.scope === 'company' ? '提为公司顶层目标' : '转为独立自主目标';
+  }
+  if (key === 'scope') return `范围改为「${to === 'company' ? '公司目标' : '自主目标'}」`;
   if (key === 'target') return <>{"目标值 "}{num(from)}{" → "}<Ui as="b">{num(to)}</Ui>{" "}{esc(unit || '')}</>;
   if (key === 'ownerId') return <>{"负责人 "}{esc(person(from).name)}{" → "}<Ui as="b">{esc(person(to).name)}</Ui></>;
   if (key === 'challengeLevel') return `目标属性改为「${to === 'stretch' ? '挑战突破' : '底线承诺'}」`;
@@ -118,9 +128,9 @@ export function describe(e) {
       };
     case 'goal.updated':
       {
-        const changes = Object.entries(d.changes || {}).slice(0, 3).map(([k, v]) => changeText(k, v, d.unit));
+        const changes = Object.entries(d.changes || {}).slice(0, 3).map(([k, v]) => changeText(k, v, d.unit, d));
         return {
-          icon: 'square-pen',
+          icon: d.changes?.parentId ? 'folder-tree' : 'square-pen',
           tone: 'quiet',
           text: <>{actor}{" 调整了 "}{title}</>,
           sub: joinNodes(changes, '；')

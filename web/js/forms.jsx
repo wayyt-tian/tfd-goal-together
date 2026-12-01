@@ -1,10 +1,10 @@
 import { Ui, joinNodes, renderInto } from "./react-runtime.jsx";
 import { MentionInput, readMentionDraft } from "./mentions.jsx";
 // 所有“动手”的操作单。原则：先问最少的问题，其余收在“更多设置”里；能推断的都替用户填好。
-import { store, goal as getGoal, person, children, ancestors, mutate, isAdmin, teamSet, departmentName, setCheer, periodGoals } from "./store.js";
+import { store, goal as getGoal, person, children, ancestors, mutate, isAdmin, teamSet, departmentName, setCheer, periodGoals, goalMatchesMonth } from "./store.js";
 import { monthBounds, shiftMonth } from './period.js';
 import { post } from "./api.js";
-import { esc, icon, sheet, toast, busy, fieldError, num, pct, avatar, statusChip, challengeChip, celebrate, confirmSheet, $, $$ } from "./ui.jsx";
+import { esc, icon, sheet, toast, busy, fieldError, num, pct, plainUnit, avatar, statusChip, challengeChip, celebrate, confirmSheet, $, $$ } from "./ui.jsx";
 import { uid, pickPeople, pickGoal } from "./pickers.jsx";
 import { askCandidatesForGoal } from "./inline-checkin.jsx";
 
@@ -453,7 +453,7 @@ export function openEdit(goalId) {
     const align = state.alignId ? getGoal(state.alignId) : null;
     const unitVal = $('[name=unit]', cur?.dialog)?.value ?? g.unit;
     const sameUnit = parent && parent.kind === 'measure' && g.kind === 'measure' && parent.unit === unitVal;
-    return <>{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"名称"}</Ui><Ui as="input" name={"title"} maxLength={"60"} value={esc($('[name=title]', cur?.dialog)?.value ?? g.title)} /></Ui>{"\n    "}{g.kind === 'measure' ? <><Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"目标值"}</Ui><Ui as="input" name={"target"} type={"number"} step={"any"} min={"0"} value={$('[name=target]', cur?.dialog)?.value ?? g.target} disabled={!g.perms.core} /></Ui>{"\n      "}<Ui as="label" className={"field slim"}><Ui as="span">{"单位"}</Ui><Ui as="input" name={"unit"} maxLength={"8"} value={esc(unitVal)} disabled={!g.perms.core} /></Ui></Ui>{"\n      "}{g.perms.core ? '' : <Ui as="p" className={"hint"}>{icon('lock')}{"目标值和单位由分配这个目标的人调整；有想法可以在进展里说明。"}</Ui>}</> : ''}{"\n    "}{sameUnit ? <Ui as="div" className={"field"}><Ui as="span">{"进度怎么和上级目标算？"}</Ui><Ui as="div" className={"chips"}><Ui as="button" type={"button"} className={`chip-btn${state.alignMode === 'rollup' ? ' on' : ''}`} data-align-mode={"rollup"} aria-pressed={state.alignMode === 'rollup'}>{icon('arrow-up-right')}{"计入上级总额"}</Ui><Ui as="button" type={"button"} className={`chip-btn${state.alignMode === 'driver' ? ' on' : ''}`} data-align-mode={"driver"} aria-pressed={state.alignMode === 'driver'}>{icon('compass')}{"支撑指标（不累加进上级）"}</Ui></Ui><Ui as="small" className={"muted"}>{state.alignMode === 'rollup' ? `进展数字会自动加进「${esc(parent.title)}」的总数。` : `只单独看这项自己的完成率，数字不会加进「${esc(parent.title)}」。`}</Ui></Ui> : ''}{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"目标属性"}</Ui><Ui as="div" className={"chips"}><Ui as="button" type={"button"} className={`chip-btn${state.challengeLevel === 'committed' ? ' on' : ''}`} data-challenge={"committed"} aria-pressed={state.challengeLevel === 'committed'}>{icon('flag')}{"底线承诺"}</Ui><Ui as="button" type={"button"} className={`chip-btn${state.challengeLevel === 'stretch' ? ' on' : ''}`} data-challenge={"stretch"} aria-pressed={state.challengeLevel === 'stretch'}>{icon('zap')}{"挑战突破"}</Ui></Ui></Ui>{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"护栏要求（可选）"}</Ui><Ui as="input" name={"guardrail"} maxLength={"120"} placeholder={"例如：净投产比 ≥ 2.8，签收退货率 ≤ 12%"} value={esc($('[name=guardrail]', cur?.dialog)?.value ?? g.guardrail ?? '')} /></Ui>{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"负责人"}</Ui>{g.perms.core ? personPill(state.ownerId) : <Ui as="span" className={"pill"}>{avatar(state.ownerId, 'xs')}{esc(person(state.ownerId).name)}</Ui>}</Ui>{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"一起做的人"}</Ui><Ui as="div" className={"pills"}>{peopleChips(state.memberIds)}<Ui as="button" type={"button"} className={"btn soft sm"} data-add-members={""}>{icon('user-plus')}{"邀请协作者"}</Ui></Ui></Ui>{"\n    "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"开始"}</Ui><Ui as="input" type={"date"} name={"startDate"} value={$('[name=startDate]', cur?.dialog)?.value ?? g.startDate} /></Ui><Ui as="label" className={"field slim"}><Ui as="span">{"结束"}</Ui><Ui as="input" type={"date"} name={"endDate"} value={$('[name=endDate]', cur?.dialog)?.value ?? g.endDate} /></Ui></Ui>{"\n    "}{isPersonalRoot ? <Ui as="div" className={"field"}><Ui as="span">{"挂靠的组织目标"}</Ui><Ui as="div" className={"picked"}>{align ? <>{goalLine(align)}<Ui as="button" type={"button"} className={"link"} data-pick-align={""}>{"换一个"}</Ui><Ui as="button" type={"button"} className={"link"} data-clear-align={""}>{"不挂靠"}</Ui></> : <Ui as="button" type={"button"} className={"btn soft"} data-pick-align={""}>{icon('link-2')}{"挂靠到一个组织目标"}</Ui>}</Ui></Ui> : ''}{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"说明"}</Ui><Ui as="textarea" name={"note"} rows={"3"} maxLength={"500"}>{esc($('[name=note]', cur?.dialog)?.value ?? g.note)}</Ui></Ui>{"\n    "}{g.perms.archive ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-archive={""}>{icon('archive')}{"归档这个目标"}{children(g.id).length ? '（连同下面的拆解）' : ''}</Ui><Ui as="small" className={"muted"}>{"归档后不再出现在地图里，进展记录会保留，管理员可以恢复。"}</Ui></Ui> : ''}</>;
+    return <>{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"名称"}</Ui><Ui as="input" name={"title"} maxLength={"60"} value={esc($('[name=title]', cur?.dialog)?.value ?? g.title)} /></Ui>{"\n    "}{g.perms.core ? <Ui as="div" className={"field"}><Ui as="span">{"所属上级路径"}</Ui><Ui as="div" className={"picked move-entry-bar"}>{parent ? goalLine(parent) : <Ui as="span" className={"goal-line"}>{icon(g.scope === 'company' ? 'crown' : 'sprout')}<Ui as="span">{g.scope === 'company' ? '公司顶层目标' : '独立自主目标'}</Ui></Ui>}<Ui as="button" type={"button"} className={"link"} data-open-move={""}>{icon('folder-tree')}{"调整路径"}</Ui></Ui></Ui> : ''}{"\n    "}{g.kind === 'measure' ? <><Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"目标值"}</Ui><Ui as="input" name={"target"} type={"number"} step={"any"} min={"0"} value={$('[name=target]', cur?.dialog)?.value ?? g.target} disabled={!g.perms.core} /></Ui>{"\n      "}<Ui as="label" className={"field slim"}><Ui as="span">{"单位"}</Ui><Ui as="input" name={"unit"} maxLength={"8"} value={esc(unitVal)} disabled={!g.perms.core} /></Ui></Ui>{"\n      "}{g.perms.core ? '' : <Ui as="p" className={"hint"}>{icon('lock')}{"目标值和单位由分配这个目标的人调整；有想法可以在进展里说明。"}</Ui>}</> : ''}{"\n    "}{sameUnit ? <Ui as="div" className={"field"}><Ui as="span">{"进度怎么和上级目标算？"}</Ui><Ui as="div" className={"chips"}><Ui as="button" type={"button"} className={`chip-btn${state.alignMode === 'rollup' ? ' on' : ''}`} data-align-mode={"rollup"} aria-pressed={state.alignMode === 'rollup'}>{icon('arrow-up-right')}{"计入上级总额"}</Ui><Ui as="button" type={"button"} className={`chip-btn${state.alignMode === 'driver' ? ' on' : ''}`} data-align-mode={"driver"} aria-pressed={state.alignMode === 'driver'}>{icon('compass')}{"支撑指标（不累加进上级）"}</Ui></Ui><Ui as="small" className={"muted"}>{state.alignMode === 'rollup' ? `进展数字会自动加进「${esc(parent.title)}」的总数。` : `只单独看这项自己的完成率，数字不会加进「${esc(parent.title)}」。`}</Ui></Ui> : ''}{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"目标属性"}</Ui><Ui as="div" className={"chips"}><Ui as="button" type={"button"} className={`chip-btn${state.challengeLevel === 'committed' ? ' on' : ''}`} data-challenge={"committed"} aria-pressed={state.challengeLevel === 'committed'}>{icon('flag')}{"底线承诺"}</Ui><Ui as="button" type={"button"} className={`chip-btn${state.challengeLevel === 'stretch' ? ' on' : ''}`} data-challenge={"stretch"} aria-pressed={state.challengeLevel === 'stretch'}>{icon('zap')}{"挑战突破"}</Ui></Ui></Ui>{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"护栏要求（可选）"}</Ui><Ui as="input" name={"guardrail"} maxLength={"120"} placeholder={"例如：净投产比 ≥ 2.8，签收退货率 ≤ 12%"} value={esc($('[name=guardrail]', cur?.dialog)?.value ?? g.guardrail ?? '')} /></Ui>{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"负责人"}</Ui>{g.perms.core ? personPill(state.ownerId) : <Ui as="span" className={"pill"}>{avatar(state.ownerId, 'xs')}{esc(person(state.ownerId).name)}</Ui>}</Ui>{"\n    "}<Ui as="div" className={"field"}><Ui as="span">{"一起做的人"}</Ui><Ui as="div" className={"pills"}>{peopleChips(state.memberIds)}<Ui as="button" type={"button"} className={"btn soft sm"} data-add-members={""}>{icon('user-plus')}{"邀请协作者"}</Ui></Ui></Ui>{"\n    "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"开始"}</Ui><Ui as="input" type={"date"} name={"startDate"} value={$('[name=startDate]', cur?.dialog)?.value ?? g.startDate} /></Ui><Ui as="label" className={"field slim"}><Ui as="span">{"结束"}</Ui><Ui as="input" type={"date"} name={"endDate"} value={$('[name=endDate]', cur?.dialog)?.value ?? g.endDate} /></Ui></Ui>{"\n    "}{isPersonalRoot ? <Ui as="div" className={"field"}><Ui as="span">{"挂靠的组织目标"}</Ui><Ui as="div" className={"picked"}>{align ? <>{goalLine(align)}<Ui as="button" type={"button"} className={"link"} data-pick-align={""}>{"换一个"}</Ui><Ui as="button" type={"button"} className={"link"} data-clear-align={""}>{"不挂靠"}</Ui></> : <Ui as="button" type={"button"} className={"btn soft"} data-pick-align={""}>{icon('link-2')}{"挂靠到一个组织目标"}</Ui>}</Ui></Ui> : ''}{"\n    "}<Ui as="label" className={"field"}><Ui as="span">{"说明"}</Ui><Ui as="textarea" name={"note"} rows={"3"} maxLength={"500"}>{esc($('[name=note]', cur?.dialog)?.value ?? g.note)}</Ui></Ui>{"\n    "}{g.perms.archive ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-archive={""}>{icon('archive')}{"归档这个目标"}{children(g.id).length ? '（连同下面的拆解）' : ''}</Ui><Ui as="small" className={"muted"}>{"归档后不再出现在地图里，进展记录会保留，管理员可以恢复。"}</Ui></Ui> : ''}</>;
   };
   let cur = null;
   cur = sheet({
@@ -465,7 +465,22 @@ export function openEdit(goalId) {
       const redraw = () => {
         renderInto($('.sheet-body', dialog), body());
       };
+      const editSnapshot = () => JSON.stringify({
+        fields: [...dialog.querySelectorAll('input[name], textarea[name]')].map(el => [el.name, el.value]),
+        state
+      });
+      const initialEditSnapshot = editSnapshot();
       dialog.addEventListener('click', async e => {
+        if (e.target.closest('[data-open-move]')) {
+          if (editSnapshot() !== initialEditSnapshot) {
+            showError(dialog.querySelector('form'), new Error('请先保存当前编辑，再调整所属路径；未保存内容已保留。'));
+            $('.form-error', dialog)?.scrollIntoView({ block: 'nearest' });
+            return;
+          }
+          close('move');
+          setTimeout(() => openMoveGoal(g.id), 40);
+          return;
+        }
         if (e.target.closest('[data-align-mode]')) {
           state.alignMode = e.target.closest('[data-align-mode]').dataset.alignMode;
           redraw();
@@ -575,6 +590,184 @@ export function openEdit(goalId) {
     }
   });
 }
+// ---------- 调整目标所属上级路径 ----------
+const MAX_GOAL_DEPTH = 6;
+function collectSubtreeIds(rootId, out = new Set()) {
+  out.add(rootId);
+  for (const child of children(rootId)) collectSubtreeIds(child.id, out);
+  return out;
+}
+function calcSubtreeHeight(goalId) {
+  const kids = children(goalId);
+  return kids.length ? 1 + Math.max(...kids.map(k => calcSubtreeHeight(k.id))) : 1;
+}
+export function openMoveGoal(goalId) {
+  const g = getGoal(goalId);
+  if (!g || !g.perms?.core) return;
+  const currentParent = g.parentId ? getGoal(g.parentId) : null;
+  const blockedIds = collectSubtreeIds(g.id);
+  const gHeight = calcSubtreeHeight(g.id);
+  const depthOf = node => ancestors(node).length + 1;
+  const canBeParent = cand => cand && cand.perms?.child && !blockedIds.has(cand.id) && cand.id !== g.parentId && depthOf(cand) + gHeight <= MAX_GOAL_DEPTH;
+
+  const grandParent = currentParent?.parentId ? getGoal(currentParent.parentId) : null;
+  const siblings = currentParent ? children(currentParent.id).filter(sib => sib.id !== g.id && canBeParent(sib)) : [];
+  const canDetachPersonal = Boolean(g.parentId) && (isAdmin() || g.ownerId === store.me.id || teamSet().has(g.ownerId));
+  const canDetachCompany = Boolean(g.parentId) && isAdmin();
+
+  const roots = [...store.goals.values()].filter(x => !x.parentId).sort((a, b) => (a.scope === b.scope ? 0 : a.scope === 'company' ? -1 : 1) || a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
+  const allRows = [];
+  const walk = (node, depth) => {
+    allRows.push({ node, depth });
+    for (const c of children(node.id)) walk(c, depth + 1);
+  };
+  roots.forEach(r => walk(r, 0));
+
+  const state = {
+    targetMode: null,
+    targetParentId: null,
+    targetScope: 'personal',
+    alignMode: g.alignMode || 'rollup',
+    query: ''
+  };
+
+  const renderGoalOption = (cand, { depth = 0, tag = '' } = {}) => {
+    const on = state.targetMode === 'parent' && state.targetParentId === cand.id;
+    return <Ui as="button" type={"button"} className={`pick-row goal${on ? ' on' : ''}`} data-move-parent={esc(cand.id)} aria-pressed={on} style={{ "--d": Math.min(depth, 4) }}>{"\n      "}{icon(cand.kind === 'action' ? 'square-check-big' : 'target')}{"\n      "}<Ui as="span" className={"grow"}><Ui as="b">{esc(cand.title)}{tag ? <Ui as="em" className={"tag"}>{tag}</Ui> : ''}</Ui><Ui as="small">{esc(person(cand.ownerId).name)}{" 负责"}{cand.kind === 'measure' ? ' · ' + plainUnit(cand.target, cand.unit) : ''}</Ui></Ui>{"\n      "}{statusChip(cand.stat, { small: true })}<Ui as="span" className={"tick"}>{icon('check')}</Ui></Ui>;
+  };
+
+  const listHtml = () => {
+    const needle = state.query.trim().toLocaleLowerCase();
+    if (needle) {
+      const matched = allRows.filter(({ node }) => canBeParent(node) && `${node.title} ${person(node.ownerId).name}`.toLocaleLowerCase().includes(needle));
+      if (!matched.length) return <Ui as="p" className={"muted center pad"}>{"没有找到可归入的匹配目标，试试其他名称或负责人。"}</Ui>;
+      return joinNodes(matched.map(({ node }) => renderGoalOption(node, { depth: 0, tag: siblings.some(s => s.id === node.id) ? '同层' : '' })), '');
+    }
+    const quickIds = new Set();
+    const sections = [];
+    if (grandParent && canBeParent(grandParent) || siblings.length) {
+      const quickItems = [];
+      if (grandParent && canBeParent(grandParent)) {
+        quickIds.add(grandParent.id);
+        quickItems.push(renderGoalOption(grandParent, { depth: 0, tag: '上移一层' }));
+      }
+      for (const sib of siblings) {
+        quickIds.add(sib.id);
+        quickItems.push(renderGoalOption(sib, { depth: 0, tag: '同层归入' }));
+      }
+      sections.push(<Ui as="div" className={"pick-group pick-recommended"} data-move-quick={""}>{"\n        "}<Ui as="h4">{icon('folder-tree')}{"快捷调整（同层归入 / 上移一层）"}</Ui>{"\n        "}{joinNodes(quickItems, '')}{"\n      "}</Ui>);
+    }
+    const otherRows = allRows.filter(({ node }) => goalMatchesMonth(node) && canBeParent(node) && !quickIds.has(node.id));
+    if (otherRows.length) {
+      sections.push(<Ui as="div" className={"pick-group"}>{"\n        "}<Ui as="h4">{quickIds.size ? '其他可选上级目标' : '选择要归入的上级目标'}</Ui>{"\n        "}{joinNodes(otherRows.map(({ node, depth }) => renderGoalOption(node, { depth })), '')}{"\n      "}</Ui>);
+    }
+    if (canDetachPersonal || canDetachCompany) {
+      const rootItems = [];
+      if (canDetachPersonal) {
+        const onP = state.targetMode === 'root' && state.targetScope === 'personal';
+        rootItems.push(<Ui as="button" type={"button"} className={`pick-row${onP ? ' on' : ''}`} data-move-root={"personal"} aria-pressed={onP}>{icon('sprout')}<Ui as="span" className={"grow"}><Ui as="b">{"转为独立自主目标"}</Ui><Ui as="small">{"脱离当前上级，不计入公司目标汇总"}</Ui></Ui><Ui as="span" className={"tick"}>{icon('check')}</Ui></Ui>);
+      }
+      if (canDetachCompany) {
+        const onC = state.targetMode === 'root' && state.targetScope === 'company';
+        rootItems.push(<Ui as="button" type={"button"} className={`pick-row${onC ? ' on' : ''}`} data-move-root={"company"} aria-pressed={onC}>{icon('crown')}<Ui as="span" className={"grow"}><Ui as="b">{"提为公司顶层目标"}</Ui><Ui as="small">{"作为最上层的公司北极星目标展示"}</Ui></Ui><Ui as="span" className={"tick"}>{icon('check')}</Ui></Ui>);
+      }
+      sections.push(<Ui as="div" className={"pick-group"}>{"\n        "}<Ui as="h4">{"设为顶层目标"}</Ui>{"\n        "}{joinNodes(rootItems, '')}{"\n      "}</Ui>);
+    }
+    if (!sections.length) return <Ui as="p" className={"muted center pad"}>{"当前月份没有其他可归入的上级目标（可能已达 6 层上限或无拆解权限）。"}</Ui>;
+    return joinNodes(sections, '');
+  };
+
+  const previewHtml = () => {
+    if (!state.targetMode) return '';
+    if (state.targetMode === 'root') {
+      return <Ui as="div" className={"move-preview"} data-move-preview={""}>{"\n        "}<Ui as="div" className={"move-preview-path"}>{icon('route')}<Ui as="span">{"调整后路径："}<Ui as="b">{state.targetScope === 'company' ? '公司顶层目标' : '独立自主目标'}</Ui>{" › "}{esc(g.title)}</Ui></Ui>{"\n        "}<Ui as="small" className={"muted"}>{"原上级统计会自动重算，负责人、历史进展和下级目标保留，并按新路径的权限展示。"}</Ui>{"\n      "}</Ui>;
+    }
+    const tp = getGoal(state.targetParentId);
+    if (!tp) return '';
+    const chain = [...ancestors(tp), tp].map(x => esc(x.title)).join(' › ');
+    const sameUnit = tp.kind === 'measure' && g.kind === 'measure' && tp.unit === g.unit;
+    return <Ui as="div" className={"move-preview"} data-move-preview={""}>{"\n      "}<Ui as="div" className={"move-preview-path"}>{icon('route')}<Ui as="span">{"调整后路径："}{chain}{" › "}<Ui as="b">{esc(g.title)}</Ui></Ui></Ui><Ui as="small" className={"muted"}>{"本目标、下级和历史进展将按新路径的权限展示。"}</Ui>{"\n      "}{sameUnit ? <Ui as="div" className={"move-align-row"}><Ui as="span" className={"sub-field-label"}>{`进度怎么和「${esc(tp.title)}」算？`}</Ui><Ui as="div" className={"chips align-chips"}><Ui as="button" type={"button"} className={`chip-btn xs${state.alignMode === 'rollup' ? ' on' : ''}`} data-move-align={"rollup"} aria-pressed={state.alignMode === 'rollup'}>{icon('arrow-up-right')}{"计入上级总额"}</Ui><Ui as="button" type={"button"} className={`chip-btn xs${state.alignMode === 'driver' ? ' on' : ''}`} data-move-align={"driver"} aria-pressed={state.alignMode === 'driver'}>{icon('compass')}{"支撑指标（不累加进上级）"}</Ui></Ui></Ui> : tp.kind === 'measure' ? <Ui as="small" className={"muted"}>{`将作为「${esc(tp.title)}」下的${g.kind === 'action' ? '关键动作' : '支撑指标'}推进，单独看完成状态，不影响其 ${esc(tp.unit)} 总额。`}</Ui> : <Ui as="small" className={"muted"}>{"调整后，原上级与新上级的拆解统计将实时重算。"}</Ui>}{"\n    "}</Ui>;
+  };
+
+  const curPathText = currentParent ? [...ancestors(g).map(x => esc(x.title))].join(' › ') : g.scope === 'company' ? '公司顶层目标' : '独立自主目标';
+
+  sheet({
+    title: '调整所属路径',
+    subtitle: `「${esc(g.title)}」· 负责人、历史进展与下级拆解完整保留`,
+    body: <>{"\n      "}<Ui as="div" className={"goal-mini move-cur"}>{icon('corner-down-right')}<Ui as="span">{"当前上级："}<Ui as="b">{curPathText}</Ui>{gHeight > 1 ? `（含下级共 ${gHeight} 层）` : ''}</Ui></Ui>{"\n      "}<Ui as="label" className={"search"}>{icon('search')}<Ui as="input" type={"search"} placeholder={"搜目标名称或负责人"} data-move-q={""} aria-label={"搜索新的上级目标"} /></Ui>{"\n      "}<Ui as="div" className={"pick-list move-list"} data-move-list={""}>{listHtml()}</Ui>{"\n      "}<Ui as="div" data-move-preview-box={""}>{previewHtml()}</Ui>{"\n    "}</>,
+    footer: <><Ui as="button" type={"button"} className={"btn ghost"} data-close={""}>{"取消"}</Ui><Ui as="button" type={"submit"} className={"btn primary"} data-submit={""} disabled={true}>{icon('check')}{"确认调整"}</Ui></>,
+    onMount: (dialog, close) => {
+      const syncUi = () => {
+        renderInto($('[data-move-list]', dialog), listHtml());
+        renderInto($('[data-move-preview-box]', dialog), previewHtml());
+        const submitBtn = $('[data-submit]', dialog);
+        if (submitBtn) submitBtn.disabled = !state.targetMode;
+      };
+      $('[data-move-q]', dialog).addEventListener('input', e => {
+        state.query = e.target.value;
+        renderInto($('[data-move-list]', dialog), listHtml());
+      });
+      dialog.addEventListener('click', e => {
+        const pBtn = e.target.closest('[data-move-parent]');
+        if (pBtn) {
+          const nextId = pBtn.dataset.moveParent;
+          const tp = getGoal(nextId);
+          state.targetMode = 'parent';
+          state.targetParentId = nextId;
+          if (tp && tp.kind === 'measure' && g.kind === 'measure' && tp.unit === g.unit) {
+            const wasSameUnit = currentParent && currentParent.kind === 'measure' && currentParent.unit === g.unit;
+            state.alignMode = wasSameUnit ? (g.alignMode || 'rollup') : 'rollup';
+          }
+          syncUi();
+          return;
+        }
+        const rBtn = e.target.closest('[data-move-root]');
+        if (rBtn) {
+          state.targetMode = 'root';
+          state.targetParentId = null;
+          state.targetScope = rBtn.dataset.moveRoot;
+          syncUi();
+          return;
+        }
+        const aBtn = e.target.closest('[data-move-align]');
+        if (aBtn) {
+          state.alignMode = aBtn.dataset.moveAlign;
+          renderInto($('[data-move-preview-box]', dialog), previewHtml());
+        }
+      });
+      dialog.querySelector('form').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!state.targetMode) return;
+        const form = event.currentTarget,
+          button = $('[data-submit]', dialog),
+          latest = getGoal(g.id) || g;
+        const payload = {
+          version: g.version,
+          parentId: state.targetMode === 'parent' ? state.targetParentId : null
+        };
+        if (state.targetMode === 'parent') {
+          const tp = getGoal(state.targetParentId);
+          if (tp && tp.kind === 'measure') {
+            payload.alignMode = latest.kind === 'measure' && latest.unit === tp.unit ? state.alignMode : 'driver';
+          }
+        } else {
+          payload.scope = state.targetScope;
+        }
+        busy(button);
+        try {
+          await mutate('PATCH', `/api/goals/${latest.id}`, payload);
+          const tp = state.targetMode === 'parent' ? getGoal(state.targetParentId) : null;
+          close('ok');
+          toast(tp ? `已归入「${esc(tp.title)}」下，上下级数据已实时重算` : '已调整为顶层目标');
+        } catch (error) {
+          showError(form, error.status === 409 ? new Error('该目标已更新，请关闭此窗口查看最新目标后，再重新选择路径；当前选择已保留。') : error);
+          busy(button, false);
+        }
+      });
+    }
+  });
+}
+
 export async function toggleJoin(goalId) {
   const g = getGoal(goalId);
   const leave = g.memberIds.includes(store.me.id);
