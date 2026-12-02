@@ -249,8 +249,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 9091,
-      "sha256": "55b2eac5c5303034cc720475ca9d98a83a0a8091307178b7f14b22e08379afe0"
+      "bytes": 9665,
+      "sha256": "366c2b57307af29d170de4774251a2692150134d2842a757e3a2703edb3f60eb"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
@@ -481,6 +481,31 @@
       "path": "docs/validation/comment-withdraw-20261126/验收结果.md",
       "bytes": 2968,
       "sha256": "daffc4acf4fc7398e6be584f8966507e3bc87587f341ad8b69eef178851a2654"
+    },
+    {
+      "path": "docs/validation/directory-release-20261202/join-pending-1366.png",
+      "bytes": 361410,
+      "sha256": "5534275f39f8f637d9512d1ebce05448e08894d84f636129175a918ee3f69f76"
+    },
+    {
+      "path": "docs/validation/directory-release-20261202/organization-390.png",
+      "bytes": 106500,
+      "sha256": "379a0af39633fada795acba48585f430ca13b27748c52e75eaccb8baf67e06c8"
+    },
+    {
+      "path": "docs/validation/directory-release-20261202/public-join-390.png",
+      "bytes": 118577,
+      "sha256": "d7df022d664e0848e9852626eca4f5f673991959fbf26a8ab05067aaa5133d66"
+    },
+    {
+      "path": "docs/validation/directory-release-20261202/result.json",
+      "bytes": 10311,
+      "sha256": "5b4d67d144c055e46c9f9d444e25c5bc40575fe557087f484f1fb25921c924a3"
+    },
+    {
+      "path": "docs/validation/directory-release-20261202/上线结果.md",
+      "bytes": 6043,
+      "sha256": "ddb31ebfc8965872904775c0100900c9c04139fd069d270c72c80324c121bb95"
     },
     {
       "path": "docs/validation/formal-20261125/account-mobile.png",
