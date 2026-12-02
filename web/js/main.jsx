@@ -399,6 +399,11 @@ function startApp(data, csrf) {
   }
 }
 addEventListener('hashchange', () => {
+  // 账户入口不属于业务路由；同页打开链接时重新启动认证页。
+  if (/^#\/(?:activate|join)(?:\?|$)/.test(location.hash)) {
+    location.reload();
+    return;
+  }
   if (shellReady) route();
 });
 setInterval(() => {

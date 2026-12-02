@@ -163,6 +163,16 @@ with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as book:
           }
         }
         assert.deepEqual(errors, []);
+      }],
+      ['同页账户导航：登录页与已登录页均可打开入驻链接，并能切换设置密码入口', async () => {
+        const anon=await pageFor(390,844);
+        await anon.goto(s.origin+'/formal/');await anon.locator('.auth-card [name=phone]').waitFor();
+        await anon.goto(joinLink);await anon.locator('[data-join-form]').waitFor();
+        assert.ok(!(await anon.locator('body').innerText()).includes('虚构绝密公司名'));
+        await anon.goto(s.origin+'/formal/#/activate?token='+'a'.repeat(64));await anon.getByRole('heading',{name:'设置你的密码',exact:true}).waitFor();
+        await anon.goto(joinLink);await anon.locator('[data-join-form]').waitFor();
+        await ownerPage.goto(joinLink);await ownerPage.locator('[data-join-form]').waitFor();
+        await ownerPage.goto(s.origin+'/formal/');await ownerPage.locator('.page.home').waitFor();assert.deepEqual(errors,[]);
       }]
     ]);
   } finally {

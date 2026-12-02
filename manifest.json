@@ -204,8 +204,8 @@
     },
     {
       "path": "docs/06_测试与回归.md",
-      "bytes": 4444,
-      "sha256": "2e0c6a8ac01123e2eba2d3f3a1c14f07f06f8812ac4b93a56ae171c77aec828c"
+      "bytes": 4653,
+      "sha256": "f4a4a11b70831b4ee9f7bc566070eb4304fdaa065656d3c30c62bb151825d7fc"
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
@@ -979,8 +979,8 @@
     },
     {
       "path": "tests/browser/directory-sync-join.cjs",
-      "bytes": 11369,
-      "sha256": "df2497165eb23500c530a93e6fd221c6b33c24cc599243cb5587d0898a6be67f"
+      "bytes": 12295,
+      "sha256": "64b100e7eb82fa867d43e0508b387c0873d9497b9452d08c512921ad2f0fa62f"
     },
     {
       "path": "tests/browser/formal.cjs",
@@ -1194,8 +1194,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 20718,
-      "sha256": "bb3ca46bce3bc73d7ef3e9fd5952ec9549d4bd4830105ee19a512570f3eff30a"
+      "bytes": 20905,
+      "sha256": "f08970845735f74e5bee826b4d2648ac70590333dba216a9efd9ec6a78f770e5"
     },
     {
       "path": "web/js/mentions.jsx",
