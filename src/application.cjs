@@ -533,6 +533,29 @@ async function api(request, response, pathname) {
   if (pathname === '/api/bootstrap' && method === 'GET') return send(response, 200, {
     data: await bootstrapFor(user)
   });
+  if (pathname === '/api/chuanglang/jump' && method === 'GET') {
+    const origin = (process.env.CHUANGLANG_ORIGIN || 'https://gtm.toufang.cloud').replace(/\/+$/, '');
+    const ssoKey = process.env.CHUANGLANG_SSO_KEY || process.env.CHUANGLANG_SSO_CFG || '';
+    if (ssoKey.length >= 32 && !DEMO) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const raw = Buffer.from(JSON.stringify({
+        goal_user_id: user.id,
+        phone: user.phone || '',
+        iat: nowSec,
+        exp: nowSec + 90,
+        directory: await bootstrapFor(user)
+      })).toString('base64url');
+      const sig = crypto.createHmac('sha256', ssoKey).update(raw).digest('hex');
+      return send(response, 200, {
+        url: `${origin}/api/sso/callback?ticket=${raw}.${sig}`,
+        sso: true
+      });
+    }
+    return send(response, 200, {
+      url: origin,
+      sso: false
+    });
+  }
   if (pathname === '/api/delta' && method === 'GET') return send(response, 200, await goals.delta(user, query(request).get('since')));
   if (pathname === '/api/stream' && method === 'GET') return openStream(request, response, session);
   if (pathname === '/api/events' && method === 'GET') {

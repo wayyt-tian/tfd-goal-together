@@ -674,8 +674,8 @@
     },
     {
       "path": "src/application.cjs",
-      "bytes": 41523,
-      "sha256": "b7f9fd6d9c9cdba1e13dbef1254d0e664a8bf5fdc0c44d8a0abcd7c498bced24"
+      "bytes": 42404,
+      "sha256": "e0e411c23568dab20a5865979561bab18b5d28de1538e5e1ac36e740fc72c8de"
     },
     {
       "path": "src/db/backup.cjs",
@@ -869,8 +869,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 17690,
-      "sha256": "c0eb91e81ad78ced1a3d95b9a7dbb30d29bba1d95854c54150ea47c989f89775"
+      "bytes": 18183,
+      "sha256": "3d5303c9cdbe309589a38a5a9715c785324f9293647ac8941929fe4f07f8bca4"
     },
     {
       "path": "web/js/modes.jsx",
