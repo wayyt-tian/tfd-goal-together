@@ -99,15 +99,20 @@ async function seed({
   let sortCounter = 0;
   const gid = () => 'g-' + crypto.randomUUID();
   function goal(spec) {
+    const resolvedKind = spec.kind || 'measure';
+    const resolvedUnit = resolvedKind === 'action' ? '' : spec.unit || spec.parent?.unit || '万元';
     const g = {
       id: spec.id || gid(),
       parent_id: spec.parent?.id || null,
       scope: spec.scope || spec.parent?.scope || 'company',
-      kind: spec.kind || 'measure',
+      kind: resolvedKind,
       title: spec.title,
       note: spec.note || '',
-      unit: spec.kind === 'action' ? '' : spec.unit || spec.parent?.unit || '万元',
-      target: spec.kind === 'action' ? null : spec.target,
+      unit: resolvedUnit,
+      target: resolvedKind === 'action' ? null : spec.target,
+      align_mode: spec.alignMode || (spec.parent && spec.parent.kind === 'measure' && (resolvedKind !== 'measure' || resolvedUnit !== spec.parent.unit) ? 'driver' : 'rollup'),
+      guardrail: spec.guardrail || '',
+      challenge_level: spec.challengeLevel || 'committed',
       start_date: spec.start || START,
       end_date: spec.end || END,
       owner_id: spec.owner,
@@ -145,6 +150,8 @@ async function seed({
         scope: g.scope,
         target: g.target,
         unit: g.unit,
+        alignMode: g.align_mode,
+        challengeLevel: g.challenge_level,
         parentTitle: spec.parent?.title || null,
         ownerIds: [g.owner_id, ...g.members]
       }
@@ -168,6 +175,9 @@ async function seed({
       target: item.target,
       owner: item.owner,
       members: item.members,
+      guardrail: item.guardrail,
+      challengeLevel: item.challengeLevel,
+      alignMode: item.alignMode,
       createdBy: by,
       createdAt: at,
       profile: item.profile,
@@ -199,20 +209,24 @@ async function seed({
     unit: '万元',
     target: 1000,
     owner: ceo,
+    guardrail: '净投产比 ≥ 2.8，签收退货率 ≤ 12%',
     note: '口径：已签收订单金额，扣除退款。',
     createdAt: early(0)
   });
   const [selfRun, koc, live] = split(gmv, [{
     title: '自营渠道成交额',
     target: 450,
+    guardrail: '店铺净投产比 ≥ 3.0',
     owner: P('叶星河')
   }, {
     title: '达人合作成交额',
     target: 150,
+    guardrail: '单场坑位费占比 ≤ 18%',
     owner: P('罗嘉')
   }, {
     title: '内容与直播成交额',
     target: 400,
+    guardrail: '自然流成交占比 ≥ 35%',
     owner: P('周以宁')
   }], ceo, early(0));
   selfRun.org_ids = '[9]';
@@ -227,6 +241,8 @@ async function seed({
     title: '抖音商城成交额',
     target: 110,
     owner: P('孔令仪'),
+    challengeLevel: 'stretch',
+    guardrail: '商城搜索卡位前 3，退货率 ≤ 10%',
     profile: 'ahead',
     members: [P('金子涵')]
   }, {
@@ -324,6 +340,8 @@ async function seed({
   }, {
     title: 'AI 数字人直播',
     target: 45,
+    challengeLevel: 'stretch',
+    guardrail: '单场人均停留 ≥ 45 秒',
     owner: P('陆景行'),
     profile: 'watch',
     members: [P('柯一')]
@@ -356,6 +374,8 @@ async function seed({
     title: '本月浪花收入',
     unit: '万元',
     target: 30,
+    challengeLevel: 'stretch',
+    guardrail: '毛利率 ≥ 65%，重点客户续费率 ≥ 85%',
     owner: ceo,
     note: '工具与管理咨询对外合作带来的 AI Token 收入。',
     createdAt: early(0)
@@ -547,11 +567,12 @@ async function seed({
     profile: 'ok'
   }], P('温婉'), early(1));
 
-  // 关键动作：成员在自己的份额下面自己加的“路径”
+  // 关键动作：成员在自己的份额下面自己加的“路径”（先导驱动）
   const [tmall] = brandShares;
   goal({
     parent: tmall,
     kind: 'action',
+    alignMode: 'driver',
     title: '首页改版上线',
     owner: P('贺然'),
     createdAt: early(3),
@@ -562,6 +583,7 @@ async function seed({
     title: '店铺新客',
     unit: '人',
     target: 5000,
+    alignMode: 'driver',
     owner: P('贺然'),
     createdAt: early(3),
     profile: 'ok'
@@ -569,6 +591,7 @@ async function seed({
   goal({
     parent: tmall,
     kind: 'action',
+    alignMode: 'driver',
     title: '搜索词优化（新想法）',
     owner: P('贺然'),
     members: [P('龙飞')],
@@ -578,6 +601,7 @@ async function seed({
   goal({
     parent: filmShares[2],
     kind: 'action',
+    alignMode: 'driver',
     title: '拍摄排期调整到每天两条',
     owner: P('刘清扬'),
     members: [P('孟可欣')],
@@ -586,6 +610,7 @@ async function seed({
   goal({
     parent: aigcShares[1],
     kind: 'action',
+    alignMode: 'driver',
     title: '数字人直播间话术库',
     owner: P('陆景行'),
     members: [P('柯一')],
@@ -708,8 +733,42 @@ async function seed({
       created_at: timeOn(date)
     });
   }
+  // 为典型阻塞项与冲刺项补充双轨周度信心、阻塞说明与协作确认
+  const latestOwnerCheckin = goalId => [...checkins].reverse().find(c => c.goal_id === goalId && c.author_id === byId.get(goalId)?.owner_id && c.value !== null);
+  const weidongRisk = latestOwnerCheckin(brandShares[3]?.id);
+  if (weidongRisk) {
+    weidongRisk.signal = 'help';
+    weidongRisk.confidence = 'low';
+    weidongRisk.blocker = '主推礼盒断货，需协调仓库锁库存 500 套';
+    weidongRisk.ask_uid = P('叶星河');
+  }
+  const filmRisk = latestOwnerCheckin(filmShares[2]?.id);
+  if (filmRisk) {
+    filmRisk.signal = 'help';
+    filmRisk.confidence = 'low';
+    filmRisk.blocker = '核心摄影棚排期冲突，需协调备用机位';
+    filmRisk.ask_uid = P('陈默');
+  }
+  const douyinAhead = latestOwnerCheckin(brandShares[1]?.id);
+  if (douyinAhead) {
+    douyinAhead.confidence = 'high';
+  }
+  const collaboratorRecognitions = [];
   for (const c of checkins) {
     const g = byId.get(c.goal_id);
+    if (c.note === '协作带来的成交' && g.members.includes(c.author_id) && collaboratorRecognitions.length < 3) {
+      const recognizedAt = new Date(Math.min(nowMs - 30000, Date.parse(c.created_at) + 1800000)).toISOString();
+      const recognizedNote = '关键协作交付到位，直接拉动转化';
+      collaboratorRecognitions.push({
+        checkin_id: c.id,
+        goal_id: g.id,
+        author_id: c.author_id,
+        recognized_by: g.owner_id,
+        note: recognizedNote,
+        created_at: recognizedAt
+      });
+      c._recognized = { recognizedBy: g.owner_id, recognizedNote, recognizedAt };
+    }
     events.push({
       at: c.created_at,
       actor: c.author_id,
@@ -723,19 +782,24 @@ async function seed({
         unit: g.unit,
         note: c.note,
         signal: c.signal,
-        comment: c.value === null && !c.signal
+        comment: c.value === null && !c.signal && !c.confidence && !c.blocker,
+        ...(c.confidence ? { confidence: c.confidence } : {}),
+        ...(c.blocker ? { blocker: c.blocker } : {}),
+        ...(c.ask_uid ? { askUserId: c.ask_uid } : {}),
+        ...(c._recognized || {})
       }
     });
   }
 
   // ---------- 写库 ----------
-  const insertGoal = `INSERT INTO goals(id,parent_id,scope,kind,title,note,unit,target,start_date,end_date,owner_id,org_ids,align_id,created_by,created_at,updated_at,done_at,done_by,sort)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
-  for (const g of goals) await db.run(insertGoal, g.id, g.parent_id, g.scope, g.kind, g.title, g.note, g.unit, g.target, g.start_date, g.end_date, g.owner_id, g.org_ids, g.align_id, g.created_by, g.created_at, g.created_at, g.done_at, g.done_by, g.sort);
+  const insertGoal = `INSERT INTO goals(id,parent_id,scope,kind,title,note,unit,target,align_mode,guardrail,challenge_level,start_date,end_date,owner_id,org_ids,align_id,created_by,created_at,updated_at,done_at,done_by,sort)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+  for (const g of goals) await db.run(insertGoal, g.id, g.parent_id, g.scope, g.kind, g.title, g.note, g.unit, g.target, g.align_mode, g.guardrail, g.challenge_level, g.start_date, g.end_date, g.owner_id, g.org_ids, g.align_id, g.created_by, g.created_at, g.created_at, g.done_at, g.done_by, g.sort);
   const insertMember = 'INSERT INTO goal_members(goal_id,user_id,added_by,added_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING';
   for (const m of members) await db.run(insertMember, m.goal_id, m.user_id, m.added_by, m.added_at);
-  const insertCheckin = 'INSERT INTO checkins(id,goal_id,author_id,date,value,note,signal,created_at) VALUES (?,?,?,?,?,?,?,?)';
-  for (const c of checkins) await db.run(insertCheckin, c.id, c.goal_id, c.author_id, c.date, c.value, c.note, c.signal, c.created_at);
+  const insertCheckin = 'INSERT INTO checkins(id,goal_id,author_id,date,value,note,signal,confidence,blocker,ask_uid,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)';
+  for (const c of checkins) await db.run(insertCheckin, c.id, c.goal_id, c.author_id, c.date, c.value, c.note, c.signal, c.confidence || null, c.blocker || '', c.ask_uid || null, c.created_at);
+  for (const r of collaboratorRecognitions) await db.run('INSERT INTO checkin_recognitions(checkin_id,goal_id,author_id,recognized_by,note,created_at) VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING', r.checkin_id, r.goal_id, r.author_id, r.recognized_by, r.note, r.created_at);
   events.sort((a, b) => a.at.localeCompare(b.at));
   const insertEvent = 'INSERT INTO events(created_at,actor_id,type,goal_id,ref_id,payload) VALUES (?,?,?,?,?,?)';
   const running = new Map();
@@ -867,4 +931,3 @@ function startSimulator({ db, goals, transaction, userById, today }) {
   timer = setTimeout(tick, 8000);
   return { stop() { stopped = true; clearTimeout(timer); } };
 }
-

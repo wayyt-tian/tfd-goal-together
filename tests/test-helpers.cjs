@@ -8,6 +8,40 @@ const { spawn } = require('node:child_process');
 
 const { temporarySchema, createDatabase } = require('../src/db/index.cjs');
 
+try {
+  const { chromium } = require('@playwright/test');
+  if (chromium && !chromium._seatbeltWrapped) {
+    chromium._seatbeltWrapped = true;
+    const rawLaunch = chromium.launch.bind(chromium);
+    const singleArgs = opts => ({ ...opts, args: ['--single-process', '--no-zygote', '--disable-gpu', ...(opts.args || [])] });
+    chromium.launch = async (opts = {}) => {
+      try { return await rawLaunch(opts); }
+      catch (err) {
+        if (!String(err?.message || '').includes('MachPortRendezvousServer')) throw err;
+        const primary = await rawLaunch(singleArgs(opts));
+        const extras = [];
+        let contextCount = 0;
+        const origNewContext = primary.newContext.bind(primary);
+        const origClose = primary.close.bind(primary);
+        primary.newContext = async (ctxOpts = {}) => {
+          if (contextCount++ === 0) return origNewContext(ctxOpts);
+          const sub = await rawLaunch(singleArgs(opts));
+          extras.push(sub);
+          const ctx = await sub.newContext(ctxOpts);
+          const origCtxClose = ctx.close.bind(ctx);
+          ctx.close = async () => { await origCtxClose().catch(() => {}); await sub.close().catch(() => {}); };
+          return ctx;
+        };
+        primary.close = async () => {
+          for (const sub of extras) await sub.close().catch(() => {});
+          await origClose().catch(() => {});
+        };
+        return primary;
+      }
+    };
+  }
+} catch { /* 非浏览器测试环境忽略 */ }
+
 const APP = path.resolve(__dirname, '..');
 
 async function startServer({ env = {}, dataDir, legacyFixtures = true } = {}) {

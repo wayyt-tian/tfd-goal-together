@@ -24,6 +24,29 @@ CONFIG = json.loads((ROOT / 'deploy/production.json').read_text())
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_platform_inspection_resolves_docker29_manifest_index_to_config_identity(self):
+        reference = 'goal-together-app:fixture'
+        index = {'Id': 'sha256:manifest-index', 'Os': '', 'Architecture': ''}
+        actual = {'Id': 'sha256:amd64-config', 'Os': 'linux', 'Architecture': 'amd64'}
+        with patch.object(server, 'run', side_effect=[json.dumps(index), json.dumps(actual)]) as command:
+            self.assertEqual(server.inspect_images([reference], platform='linux/amd64'), [actual])
+        self.assertEqual(command.call_count, 2)
+        self.assertEqual(command.call_args_list[0].args[0], ['docker', 'image', 'inspect', '--format', server.IMAGE_FIELDS, reference])
+        self.assertEqual(command.call_args_list[1].args[0], ['docker', 'image', 'inspect', '--platform', 'linux/amd64', '--format', server.IMAGE_FIELDS, reference])
+
+    def test_native_inspection_and_old_server_calls_keep_the_original_command(self):
+        reference = 'goal-together-app:fixture'
+        native = {'Id': 'sha256:native-config', 'Os': 'linux', 'Architecture': 'arm64'}
+        for requested in [None, 'linux/amd64']:
+            with self.subTest(platform=requested), patch.object(server, 'run', return_value=json.dumps(native)) as command:
+                self.assertEqual(server.inspect_images([reference], platform=requested), [native])
+                command.assert_called_once_with(['docker', 'image', 'inspect', '--format', server.IMAGE_FIELDS, reference])
+        index = {'Id': 'sha256:manifest-index', 'Os': None, 'Architecture': None}
+        with patch.object(server, 'run', return_value=json.dumps(index)) as command:
+            self.assertEqual(server.inspect_images([reference]), [index])
+            self.assertEqual(command.call_count, 1)
+            self.assertNotIn('--platform', command.call_args.args[0])
+
     def test_portable_archive_uses_commit_not_private_or_uncommitted_files(self):
         with tempfile.TemporaryDirectory(prefix='换机器 发布 ') as temporary:
             project = Path(temporary)
@@ -147,6 +170,17 @@ class ReleaseTests(unittest.TestCase):
                             server.verify_cleanup_ready(config)
                         verify.assert_not_called()
 
+    def test_image_save_uses_platform_only_when_explicit_and_supported(self):
+        references = ['goal-together-app:fixture', 'postgres:16-alpine']
+        destination = Path('/tmp/fixture image.tar')
+        for platform, help_text, expected in [('linux/amd64', 'Options:\n --platform string', ['--platform', 'linux/amd64']), ('linux/amd64', 'Options:\n -o, --output string', []), (None, 'Options:\n --platform string', [])]:
+            with self.subTest(platform=platform, supports_platform='--platform' in help_text), patch.object(server, 'run', return_value=help_text) as command:
+                self.assertEqual(release.image_save_command(destination, references, platform=platform), ['docker', 'image', 'save', *expected, '-o', str(destination), *references])
+                if platform:
+                    command.assert_called_once_with(['docker', 'image', 'save', '--help'])
+                else:
+                    command.assert_not_called()
+
     def test_local_image_archive_survives_transfer_temporary_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
@@ -158,19 +192,129 @@ class ReleaseTests(unittest.TestCase):
             commit = release.git(project, 'rev-parse', 'HEAD').decode().strip()
             metadata = {'release': 'fixture', 'commit': commit}
             def fake_run(args, **kwargs):
+                if args[1:4] == ['image', 'save', '--help']:
+                    return 'Options:\n --platform string'
                 if args[1:3] == ['image', 'save']:
                     Path(args[args.index('-o') + 1]).write_bytes(b'recoverable-image')
                 if args[1:3] == ['image', 'inspect']:
                     return json.dumps({'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64'})
                 return ''
-            with tempfile.TemporaryDirectory() as transfer, patch.object(server, 'verify_source'), patch.object(server, 'run', side_effect=fake_run):
+            with tempfile.TemporaryDirectory() as transfer, patch.object(server, 'verify_source'), patch.object(server, 'run', side_effect=fake_run) as commands, patch.dict(release.os.environ, {'DOCKER_DEFAULT_PLATFORM': 'linux/amd64'}), patch.object(server, 'inspect_images', wraps=server.inspect_images) as inspect:
                 artifacts, _ = release.build_local(project, commit, CONFIG, metadata, transfer)
+                inspect.assert_called_once_with(['goal-together-app:fixture'], platform='linux/amd64')
+                save = next(call.args[0] for call in commands.call_args_list if call.args[0][1:4] == ['image', 'save', '--platform'])
+                self.assertEqual(save[3:5], ['--platform', 'linux/amd64'])
                 saved = artifacts['image.tar']
             self.assertEqual(saved.read_bytes(), b'recoverable-image')
             self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
             self.assertEqual(project / metadata['recovery_archive'], saved)
             self.assertEqual(metadata['image_archive_sha256'], hashlib.sha256(saved.read_bytes()).hexdigest())
             self.assertEqual(json.loads((saved.parent / 'source.json').read_text()), metadata)
+
+    def test_local_build_options_reach_build_and_verification_only_when_configured(self):
+        cases = [({}, []),
+                 ({'GOAL_RELEASE_GODEBUG': 'asyncpreemptoff=1', 'GOAL_RELEASE_GOMAXPROCS': '1'}, ['--build-arg', 'GODEBUG=asyncpreemptoff=1', '--build-arg', 'GOMAXPROCS=1']),
+                 ({'GOAL_RELEASE_BUILD_PLATFORM': 'linux/arm64'}, ['--build-arg', 'BUILDPLATFORM=linux/arm64'])]
+        for environment, expected in cases:
+            with self.subTest(configuration=list(environment)), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)
+                subprocess.run(['git', 'init', '-q', str(project)], check=True)
+                (project / 'fixture.txt').write_text('committed')
+                subprocess.run(['git', '-C', str(project), 'add', '.'], check=True)
+                subprocess.run(['git', '-C', str(project), '-c', 'user.name=测试', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture'], check=True)
+                commit = release.git(project, 'rev-parse', 'HEAD').decode().strip()
+                config = dict(CONFIG)
+                config.pop('alpine_mirror', None)
+                def fake_run(args, **kwargs):
+                    if args[1:3] == ['image', 'save']:
+                        Path(args[args.index('-o') + 1]).write_bytes(b'fixture image')
+                    if args[1:3] == ['image', 'inspect']:
+                        return json.dumps({'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64'})
+                    return ''
+                with tempfile.TemporaryDirectory() as transfer, patch.dict(release.os.environ, environment, clear=True), patch.object(server, 'verify_source') as verify, patch.object(server, 'run', side_effect=fake_run) as commands:
+                    release.build_local(project, commit, config, {'release': 'fixture'}, transfer)
+                self.assertEqual(verify.call_args.args[3], expected)
+                build = next(call.args[0] for call in commands.call_args_list if call.args[0][1] == 'build')
+                self.assertEqual(build[2:2 + len(expected)], expected)
+                if not expected:
+                    self.assertNotIn('--build-arg', build)
+
+    def test_native_build_platform_reaches_verification_image_without_changing_test_architecture(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            build_args = ['--build-arg', 'BUILDPLATFORM=linux/arm64']
+            with patch.dict(server.os.environ, {}, clear=True), patch.object(server, 'run', return_value='') as commands, patch.object(server.subprocess, 'run', return_value=Mock(returncode=0)):
+                server.verify_source(root, 'fixture', root / 'verification.log', build_args)
+            self.assertEqual(commands.call_args_list[0].args[0][2:4], build_args)
+            for call in commands.call_args_list:
+                if call.args[0][1] == 'run':
+                    self.assertNotIn('--platform', call.args[0])
+                    self.assertNotIn('BUILDPLATFORM', call.args[0])
+
+    def test_native_esbuild_is_lockfile_matched_and_absent_from_production_runtime(self):
+        dockerfile = (ROOT / 'Dockerfile').read_text()
+        prefix, build, runtime = dockerfile.split('FROM ', 2)
+        self.assertIn('ARG BUILDPLATFORM=linux/amd64', prefix)
+        self.assertIn('ARG TARGETPLATFORM=linux/amd64', prefix)
+        self.assertTrue(build.startswith('--platform=$BUILDPLATFORM node:24-alpine AS build'))
+        self.assertTrue(runtime.startswith('--platform=$TARGETPLATFORM node:24-alpine'))
+        verify = (server.ASSETS / 'verify.Dockerfile').read_text()
+        _, tools, validation = verify.split('FROM ', 2)
+        self.assertTrue(tools.startswith('--platform=$BUILDPLATFORM node:24-alpine AS build-tools'))
+        self.assertIn('COPY package.json package-lock.json ./', tools)
+        self.assertIn('RUN npm ci', tools)
+        self.assertIn('node_modules/@esbuild/linux-$(node -p process.arch)/bin/esbuild', tools)
+        self.assertTrue(validation.startswith('--platform=$TARGETPLATFORM node:24-alpine'))
+        self.assertIn('RUN npm ci', validation)
+        self.assertIn('COPY --from=build-tools /native-esbuild /usr/local/libexec/esbuild', validation)
+        self.assertIn('ENV ESBUILD_BINARY_PATH=/usr/local/libexec/esbuild', validation)
+        self.assertIn('CMD ["npm", "test"]', validation)
+        for marker in ['ESBUILD_BINARY_PATH', 'native-esbuild', '/usr/local/libexec/esbuild']:
+            self.assertNotIn(marker, runtime)
+
+    def test_native_build_platform_accepts_only_supported_linux_architectures(self):
+        for value in [None, '', 'linux/amd64', 'linux/arm64']:
+            with self.subTest(value=value), patch.dict(server.os.environ, {} if value is None else {'GOAL_RELEASE_BUILD_PLATFORM': value}, clear=True):
+                self.assertEqual(server.local_build_platform(), value or None)
+        for value in ['darwin/arm64', 'linux/x64', 'linux/arm64\ninvalid', 'linux/arm64/v8']:
+            with self.subTest(value=value), patch.dict(server.os.environ, {'GOAL_RELEASE_BUILD_PLATFORM': value}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, 'GOAL_RELEASE_BUILD_PLATFORM'):
+                    server.local_build_platform()
+
+    def test_local_go_options_only_enter_the_isolated_test_container(self):
+        for configured in [False, True]:
+            with self.subTest(configured=configured), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                environment = {'GOAL_RELEASE_GODEBUG': 'asyncpreemptoff=1', 'GOAL_RELEASE_GOMAXPROCS': '1'} if configured else {}
+                with patch.dict(server.os.environ, environment, clear=True), patch.object(server, 'run', return_value='') as commands, patch.object(server.subprocess, 'run', return_value=Mock(returncode=0)):
+                    server.verify_source(root, 'fixture', root / 'verification.log')
+                app = next(call for call in commands.call_args_list if call.args[0][1:4] == ['run', '--rm', '--name'])
+                postgres = next(call for call in commands.call_args_list if call.args[0][1:3] == ['run', '-d'])
+                for name, value in [('GODEBUG', 'asyncpreemptoff=1'), ('GOMAXPROCS', '1')]:
+                    self.assertEqual(name in app.args[0], configured)
+                    if configured:
+                        self.assertEqual(app.kwargs['env'][name], value)
+                    else:
+                        self.assertNotIn(name, app.kwargs['env'])
+                    self.assertNotIn(name, postgres.args[0])
+
+    def test_go_options_do_not_persist_in_application_runtime(self):
+        _, build, runtime = (ROOT / 'Dockerfile').read_text().split('FROM ', 2)
+        for name in ['GODEBUG', 'GOMAXPROCS']:
+            self.assertIn('ARG ' + name, build)
+            self.assertLess(build.index('RUN npm ci'), build.index('ARG ' + name))
+            self.assertLess(build.index('ARG ' + name), build.index('RUN npm run build'))
+            self.assertNotIn(name, runtime)
+            verify = (server.ASSETS / 'verify.Dockerfile').read_text()
+            self.assertIn('ARG ' + name, verify)
+            self.assertNotRegex(verify, r'(?m)^ENV .*' + name)
+
+    def test_invalid_local_go_options_are_rejected_before_container_operations(self):
+        for name, value in [('GODEBUG', 'asyncpreemptoff=1\ninvalid'), ('GOMAXPROCS', '0'), ('GOMAXPROCS', '-1')]:
+            with self.subTest(name=name, value=value), patch.dict(server.os.environ, {'GOAL_RELEASE_' + name: value}, clear=True), patch.object(server, 'run') as commands:
+                with self.assertRaisesRegex(RuntimeError, 'GOAL_RELEASE_' + name):
+                    server.local_go_environment()
+                commands.assert_not_called()
 
     def test_nginx_holding_page_and_scoped_renewal_hook(self):
         content = tls.render_site(CONFIG['domain'], CONFIG['app_port'], tls=True)

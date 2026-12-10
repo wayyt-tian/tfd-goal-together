@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-25",
+  "target": "https://goal.tywldx.ltd",
+  "release": "20261125T110012Z-30dfce93634c",
+  "source_commit": "30dfce93634c1fb3554b12d03593d84eb46da13a",
+  "image": "goal-together-app:20261125T110012Z-30dfce93634c",
+  "image_id": "sha256:e6a4175b3f586ca6afe92a963843a903cb173ce61ee786059e57a84b4e7ef68d",
+  "platform": "linux/amd64",
+  "image_archive_sha256": "28a88b16f54819552245d6c53fe492426bc3cbead4afe6f2b4487111cfb51e92",
+  "tests": {
+    "backend_suites": 8,
+    "backend_cases": 74,
+    "local_browser_cases": 24,
+    "release_tool_cases": 26,
+    "online_checks": 8
+  },
+  "online_validation": {
+    "status": "通过",
+    "target": "https://goal.tywldx.ltd",
+    "formal": "仅未认证GET读取；未创建正式登录会话或业务数据",
+    "demo": {
+      "identity": "公司负责人",
+      "businessDate": "2026-11-25",
+      "currentMonth": "2026-11",
+      "emptyHistoricalMonth": "2026-10",
+      "visibleDemoGoals": 79
+    },
+    "writes": "仅虚构演示身份登录与退出；未写入目标或进展",
+    "results": [
+      {
+        "check": "正式入口仅进行未认证读取",
+        "status": "通过",
+        "detail": "未登录、未提交表单、未读取正式业务数据"
+      },
+      {
+        "check": "虚构演示身份登录与默认当月",
+        "status": "通过",
+        "detail": "虚构公司负责人；默认2026-11"
+      },
+      {
+        "check": "无目标月份在我的、地图、团队、个人、动态和进展记录间保持一致",
+        "status": "通过"
+      },
+      {
+        "check": "历史月份刷新和浏览器前进后退",
+        "status": "通过"
+      },
+      {
+        "check": "目标详情切月返回地图",
+        "status": "通过"
+      },
+      {
+        "check": "1366、768、390像素月份筛选和整页无横向溢出",
+        "status": "通过"
+      },
+      {
+        "check": "脚本错误、失败资源和只读范围",
+        "status": "通过"
+      },
+      {
+        "check": "演示退出与关闭",
+        "status": "通过"
+      }
+    ],
+    "resourceFailures": [],
+    "pageErrors": [],
+    "policyViolations": [],
+    "expectedNavigationAborts": 2
+  },
+  "backup": {
+    "name": "20261125T110012Z-30dfce93634c.dump",
+    "restore_list_verified": true
+  },
+  "migrations": [
+    "001-initial.sql",
+    "002-formal.sql"
+  ],
+  "other_containers_unchanged": 12,
+  "other_http_unchanged": true,
+  "cleanup": {
+    "removed_images": [
+      "goal-together-app:20261125T060250Z-6082ded0fec7"
+    ],
+    "skipped_images": [],
+    "recovery_archive_pending": [],
+    "cleanup_error": null
+  },
+  "free_gib": 30.5
+}

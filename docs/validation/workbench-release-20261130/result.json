@@ -1,0 +1,493 @@
+{
+  "日期": "2026-11-30",
+  "状态": "已上线并完成整体回归",
+  "入口": "https://goal.tywldx.ltd/formal/",
+  "运行版本": {
+    "提交": "0449649886abf8921e5c7c241b17e3659a9daf2d",
+    "发布号": "20261130T065914Z-0449649886ab",
+    "镜像": "goal-together-app:20261130T065914Z-0449649886ab",
+    "镜像编号": "sha256:23ff844b6eb3a6eda46f2a777ba4bdf5158a1dd6faa4fcb1aa73bff270092dc6",
+    "镜像归档SHA256": "e7b30356f96bdbfd638bc35b64da4d124d937bfdec487ad2144a74409980367d",
+    "架构": "linux/amd64"
+  },
+  "本地": {
+    "接口组数": 12,
+    "接口用例": 114,
+    "浏览器流程": 57,
+    "发布工具用例": 27,
+    "镜像内完整回归": true,
+    "界面检测发现": 0,
+    "004到005历史保全及重复启动": true
+  },
+  "修复": [
+    "复盘保存仅向授权者实时同步无正文更新标识",
+    "首次及已有复盘版本必填并拒绝过期覆盖",
+    "实时更新或归档恢复保留自评和校准草稿",
+    "移除目标增量刷新周期成果快照",
+    "批量拆分的汇总约束与独立创建一致",
+    "贡献确认仅允许有效协作者进展",
+    "会话撤销优先断开实时连接，拒绝重复旧游标"
+  ],
+  "线上业务": {
+    "检查": [
+      {
+        "check": "正式入口和登录隔离只读检查",
+        "status": "通过"
+      },
+      {
+        "check": "虚构身份从演示入口登录并展示主导航",
+        "status": "通过"
+      },
+      {
+        "check": "从UI新建数字自主根目标并邀请同事",
+        "status": "通过"
+      },
+      {
+        "check": "UI编辑目标、移除和重新邀请协作者",
+        "status": "通过"
+      },
+      {
+        "check": "UI创建数字子目标、嵌套动作并拆给一位成员",
+        "status": "通过"
+      },
+      {
+        "check": "数字进展、自评求助和增量汇总跨用户实时更新",
+        "status": "通过"
+      },
+      {
+        "check": "负数说明与冲减下限校验，合法冲减只追加流水",
+        "status": "通过"
+      },
+      {
+        "check": "UI完成并重新打开嵌套动作",
+        "status": "通过"
+      },
+      {
+        "check": "成员记进展、本人撤回及恢复，数字汇总保持正确",
+        "status": "通过"
+      },
+      {
+        "check": "评论@、工作台通知和收到赞加油只展示实际选中结果",
+        "status": "通过"
+      },
+      {
+        "check": "文字回复可更正或撤回，非作者拒绝，通知与历史隐私正确",
+        "status": "通过"
+      },
+      {
+        "check": "评论更正、撤回和重新编辑新增流水，原文对他人隐藏",
+        "status": "通过"
+      },
+      {
+        "check": "月份切换、刷新前进后退及新建默认周期一致",
+        "status": "通过"
+      },
+      {
+        "check": "成员搜索、个人主页及管理页面只读可用",
+        "status": "通过"
+      },
+      {
+        "check": "编辑版本冲突显示中文提示且保留草稿",
+        "status": "通过"
+      },
+      {
+        "check": "目标归档和设置页恢复保留原数据",
+        "status": "通过"
+      },
+      {
+        "check": "收回权限后自己的旧记录不泄露新目标标题，目标和更正接口拒绝",
+        "status": "通过"
+      },
+      {
+        "check": "集中40条虚构动态实时补页无缺口，搜索与分页不跳过记录",
+        "status": "通过"
+      },
+      {
+        "check": "桌面平板手机主要页面、弹层、导航与评论操作无横向溢出",
+        "status": "通过"
+      },
+      {
+        "check": "新版快速记进展、支撑指标与护栏、成果快照入口及消息中心",
+        "status": "通过"
+      },
+      {
+        "check": "正式仍未认证、浏览器和资源无异常、写入全部在允许范围",
+        "status": "通过"
+      },
+      {
+        "check": "最终归档临时目标树并退出",
+        "status": "通过",
+        "targetCount": 4
+      }
+    ],
+    "脚本异常": 0,
+    "非预期资源失败": 0,
+    "越界写入": 0,
+    "预期拒绝数": 7,
+    "受控写次数": 89,
+    "临时目标数": 4,
+    "临时目标已归档": true,
+    "会话已退出": true,
+    "限制": [
+      "正式模式只检查未认证入口，未执行真实账号登录或正式业务写入。",
+      "未改成员、部门、规则、通讯录或备份；这些管理页面仅检查可访问性。",
+      "自主目标按产品规则由发起人邀请或移除协作者，不覆盖公司目标的自主加入/退出。",
+      "浏览器仅Chromium；未覆盖真实触屏、读屏软件或生产并发性能，40条动态只验证完整性。"
+    ]
+  },
+  "线上界面": {
+    "身份数": 4,
+    "主截图步骤": 179,
+    "宽度": [
+      1366,
+      768,
+      390
+    ],
+    "帮助关闭场景数": 18,
+    "帮助关闭检查": [
+      {
+        "method": "escape",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "022-p1-1366-help-returned-escape.png"
+      },
+      {
+        "method": "close-button",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "022-p1-1366-help-returned-close-button.png"
+      },
+      {
+        "method": "understood",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "022-p1-1366-help-returned-understood.png"
+      },
+      {
+        "method": "escape",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "044-p1-768-help-returned-escape.png"
+      },
+      {
+        "method": "close-button",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "044-p1-768-help-returned-close-button.png"
+      },
+      {
+        "method": "understood",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "044-p1-768-help-returned-understood.png"
+      },
+      {
+        "method": "escape",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "066-p1-390-help-returned-escape.png"
+      },
+      {
+        "method": "close-button",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "066-p1-390-help-returned-close-button.png"
+      },
+      {
+        "method": "understood",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "066-p1-390-help-returned-understood.png"
+      },
+      {
+        "method": "escape",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "088-p2-1366-help-returned-escape.png"
+      },
+      {
+        "method": "close-button",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "088-p2-1366-help-returned-close-button.png"
+      },
+      {
+        "method": "understood",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "088-p2-1366-help-returned-understood.png"
+      },
+      {
+        "method": "escape",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "123-p3-1366-help-returned-escape.png"
+      },
+      {
+        "method": "close-button",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "123-p3-1366-help-returned-close-button.png"
+      },
+      {
+        "method": "understood",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "123-p3-1366-help-returned-understood.png"
+      },
+      {
+        "method": "escape",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "159-p4-1366-help-returned-escape.png"
+      },
+      {
+        "method": "close-button",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "159-p4-1366-help-returned-close-button.png"
+      },
+      {
+        "method": "understood",
+        "focusedInside": true,
+        "afterClose": {
+          "tag": "SUMMARY",
+          "label": "我的账号",
+          "target": true,
+          "visible": true
+        },
+        "screenshot": "159-p4-1366-help-returned-understood.png"
+      }
+    ],
+    "发现": [],
+    "脚本异常": 0,
+    "非预期资源失败": 0,
+    "横向溢出": 0,
+    "业务写": 0,
+    "限制": [
+      "不使用真实正式账号，不写目标、进展、通知已读、新手引导或管理数据。",
+      "不验证生产并发、真实触屏或读屏软件，不等于完整无障碍合规认证。",
+      "检查可见入口、表单草稿、候选和菜单，不提交任何业务写表单；写入功能闭环由独立验收承担。",
+      "错误提示使用浏览器局部拦截模拟服务错误，未修改服务器。"
+    ]
+  },
+  "发布": {
+    "入口与资源": [
+      {
+        "path": "/formal/",
+        "status": 200,
+        "matches_image": true
+      },
+      {
+        "path": "/formal/api/session",
+        "status": 200,
+        "mode": "formal",
+        "authenticated": false
+      },
+      {
+        "path": "/demo/",
+        "status": 200,
+        "matches_image": true
+      },
+      {
+        "path": "/demo/api/session",
+        "status": 200,
+        "mode": "demo",
+        "authenticated": false
+      },
+      {
+        "path": "/static/account-UCwNzOvW.js",
+        "status": 200,
+        "bytes": 2975,
+        "sha256": "a64547d64d73b69602ca1e11983a942244e1bfd0f8f2c6ee1cfab29537317f67",
+        "matches_image": true
+      },
+      {
+        "path": "/static/admin-B1Jo9SFJ.js",
+        "status": 200,
+        "bytes": 40010,
+        "sha256": "8dd6f69565a95b0413f786c36e2cee2dc2428a986170416f8e85c2efe15b948f",
+        "matches_image": true
+      },
+      {
+        "path": "/static/goal-DgLq1aao.js",
+        "status": 200,
+        "bytes": 23157,
+        "sha256": "98693987e927eb7acadd1e2833516b198a68b705ee7969fe20c87da23277c56f",
+        "matches_image": true
+      },
+      {
+        "path": "/static/index-BDGjUctA.js",
+        "status": 200,
+        "bytes": 408715,
+        "sha256": "00c8f0ce73796f2296cbe858ab56f9a9e8c20ea8dad0668c335197d8d3925bfb",
+        "matches_image": true
+      },
+      {
+        "path": "/static/index-DWdU5NRG.css",
+        "status": 200,
+        "bytes": 93784,
+        "sha256": "a7b77db25f49b8fa665e6aa40df0731f01ecc32c3e05d453d66c939230ec875d",
+        "matches_image": true
+      },
+      {
+        "path": "/static/person-CPekNX4T.js",
+        "status": 200,
+        "bytes": 19616,
+        "sha256": "c8e9db5904cdf9e06c0e76be606eba7864e900ffa052e8253625690a5e8d3316",
+        "matches_image": true
+      },
+      {
+        "path": "/static/pulse-DVSpSyyJ.js",
+        "status": 200,
+        "bytes": 3923,
+        "sha256": "da95a2f03f5459283a233bca562b26ac0447cff4aff3372da20cc78eeee32bb3",
+        "matches_image": true
+      },
+      {
+        "path": "/static/records-CA5CyuJf.js",
+        "status": 200,
+        "bytes": 4673,
+        "sha256": "d4a815f73d5805c413905d5f069d5d195f502bf5f509bea3e59b216d16796d80",
+        "matches_image": true
+      },
+      {
+        "path": "/static/team-DPuYaGVl.js",
+        "status": 200,
+        "bytes": 6920,
+        "sha256": "f258123733c3d17d0ebd2aee634693e61037a157fc61da99ace435ae12e232e9",
+        "matches_image": true
+      }
+    ],
+    "迁移版本": [
+      "001-initial.sql",
+      "002-formal.sql",
+      "003-collaboration.sql",
+      "004-reaction-cheer.sql",
+      "005-workbench-upgrade.sql"
+    ],
+    "005升级报告": {
+      "status": "applied",
+      "at": "2026-11-30T06:39:04.286Z",
+      "migrations": [
+        "005-workbench-upgrade.sql"
+      ],
+      "backup": "before-upgrade-2026-11-30T06-39-03-982Z-22f622f6.dump",
+      "backup_bytes": 52574,
+      "backup_sha256": "b84f2313d9468be58953e94458bdecb6289e8c6c748c401ad4868d129415a2e5",
+      "restore_list_verified": true,
+      "pre_workbench_upgrade_schema_verified": true,
+      "legacy_credentials_retained": true
+    },
+    "正式库备份": {
+      "字节数": 57206,
+      "SHA256": "76e267c358747ef8599bebccafbaf6f6eee2c8dafc2a478d930d6d32a7df5168",
+      "pg_restore_list通过": true
+    },
+    "其他容器未重启": 14,
+    "抽查其他入口未变化": true,
+    "清理": {
+      "removed_images": [
+        "goal-together-app:20261130T063245Z-4514d39a28e5"
+      ],
+      "skipped_images": [],
+      "recovery_archive_pending": [],
+      "cleanup_error": null
+    },
+    "剩余GiB": 23.41
+  },
+  "验证范围说明": "正式仅未认证读取；账号管理、组织、导入、复盘写入及备份恢复在隔离测试库验证。未执行正式数据库实际回退，未覆盖真实触屏、读屏、多浏览器和生产压力。",
+  "本机测试资源回收": {
+    "isolated_test_container_removed": true,
+    "its_anonymous_volume_removed": true,
+    "goal_verify_profile_restored_to_stopped": true,
+    "other_profile_still_running": true,
+    "global_docker_context_unchanged": true,
+    "recovery_archives_preserved": true
+  }
+}

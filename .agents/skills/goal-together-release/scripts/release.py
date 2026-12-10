@@ -118,8 +118,16 @@ def make_bundle(project, commit, config, metadata, destination, source=False, ar
                     output.addfile(member, contents)
 
 
+def image_save_command(destination, references, platform=None):
+    from server import run
+    command = ['docker', 'image', 'save']
+    if platform and '--platform' in run([*command, '--help']):
+        command.extend(['--platform', platform])
+    return [*command, '-o', str(destination), *references]
+
+
 def build_local(project, commit, config, metadata, temporary):
-    from server import verify_source, run, inspect_images, LABEL, OWNER, REPOSITORY
+    from server import verify_source, run, inspect_images, local_build_platform, local_go_environment, LABEL, OWNER, REPOSITORY
     temporary = Path(temporary)
     archive = temporary / 'source.tar.gz'
     make_bundle(project, commit, config, metadata, archive, source=True)
@@ -130,18 +138,23 @@ def build_local(project, commit, config, metadata, temporary):
     logs = project / '.data/releases' / metadata['release']
     logs.mkdir(parents=True, mode=0o700, exist_ok=False)
     build_args = ['--build-arg', 'ALPINE_MIRROR=' + config['alpine_mirror']] if config.get('alpine_mirror') else []
+    build_platform = local_build_platform()
+    if build_platform:
+        build_args.extend(['--build-arg', 'BUILDPLATFORM=' + build_platform])
+    for name, value in local_go_environment().items():
+        build_args.extend(['--build-arg', name + '=' + value])
     print('开始本地隔离数据库测试。', flush=True)
     verify_source(source, metadata['release'], logs / 'verification.log', build_args)
     image = REPOSITORY + ':' + metadata['release']
     print('测试通过，开始本地构建应用镜像。', flush=True)
     with (logs / 'build.log').open('w') as output:
         run(['docker', 'build', *build_args, '--label', LABEL + '=' + OWNER, '--label', 'org.opencontainers.image.revision=' + commit, '-t', image, str(source)], stdout=output)
-    info = inspect_images([image])[0]
+    info = inspect_images([image], platform=os.environ.get('DOCKER_DEFAULT_PLATFORM'))[0]
     # 回滚制品保存在开发机，不能随上传临时目录一起消失。
     image_tar = logs / 'image.tar'
     image_tar.touch(mode=0o600, exist_ok=False)
     # 同时携带数据库基础镜像，服务器无需联网拉取镜像或安装依赖。
-    run(['docker', 'image', 'save', '-o', str(image_tar), image, 'postgres:16-alpine'])
+    run(image_save_command(image_tar, [image, 'postgres:16-alpine'], platform=os.environ.get('DOCKER_DEFAULT_PLATFORM')))
     digest = hashlib.sha256()
     with image_tar.open('rb') as data:
         for chunk in iter(lambda: data.read(1024 * 1024), b''):

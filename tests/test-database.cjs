@@ -19,7 +19,7 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
     await run('PostgreSQL 初始化、事务与恢复', [
       ['重复初始化幂等，索引与数值类型正确', async () => {
         await db.migrate(); await db.migrate();
-        assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n, 2);
+        assert.deepEqual((await db.many('SELECT version FROM schema_migrations ORDER BY version')).map(row=>row.version), fs.readdirSync(path.resolve(__dirname,'../src/db/migrations')).filter(file=>file.endsWith('.sql')).sort());
         const column = await db.one("SELECT data_type FROM information_schema.columns WHERE table_schema=? AND table_name='goals' AND column_name='target'", db.schema);
         assert.equal(column.data_type, 'numeric');
         assert.ok((await db.many('SELECT indexname FROM pg_indexes WHERE schemaname=?', db.schema)).length > 15);

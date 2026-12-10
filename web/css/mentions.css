@@ -1,0 +1,70 @@
+/* 评论中的提及和反馈沿用目标共创台的文字、控件与暖色。 */
+.mention-editor { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.mention-editor textarea { display: block; width: 100%; min-width: 0; resize: vertical; caret-color: var(--brand-ink); }
+.mention-editor textarea::placeholder { color: var(--muted); opacity: 1; }
+.mention-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.mention-tools small { color: var(--muted); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.mention-open { display: inline-flex; align-items: center; gap: 3px; flex: none; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: 6px; background: transparent; color: var(--brand-ink); font-size: 12px; }
+.mention-open b { font-size: 15px; line-height: 1; }
+.mention-open:hover { background: var(--brand-soft); }
+.mention-open:disabled { opacity: .55; cursor: wait; }
+.mention-pop { position: fixed; inset: auto; margin: 0; padding: 8px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--shadow-2); overflow-y: auto; overscroll-behavior: contain; z-index: 200; }
+.mention-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 6px 0; font-size: 13px; }
+.mention-scope { padding: 2px 6px 8px; font-size: 11.5px; color: var(--muted); }
+.mention-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.mention-option.selected, .mention-option:hover { background: var(--brand-soft); }
+.mention-option-text { min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.mention-option-name { display: block; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.mention-option-dept { display: block; color: var(--ink-2); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.mention-status { padding: 14px 6px; color: var(--muted); font-size: 13px; }
+.mention-status.error, .reply-error { color: #B42328; }
+.mention-text { color: #A53A0C; font-weight: 600; background: var(--brand-soft); border-radius: 4px; padding: 1px 2px; overflow-wrap: anywhere; }
+.event-feedback { align-self: stretch; width: 100%; margin-top: 10px; }
+.event-feedback-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.reaction-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.reaction-result { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; max-width: 100%; padding: 4px 9px; color: var(--ink-2); background: var(--cream); border: 1px solid var(--line); border-radius: 999px; font-size: 12px; line-height: 1.4; }
+.reaction-result b { font-weight: 600; }
+.reaction-result .i, .reaction-btn .i { width: 16px; height: 16px; color: var(--brand-ink); }
+.reaction-get .i { color: #17804F; }
+.reaction-cheer .i { color: #C94A12; }
+.reaction-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; max-width: 100%; padding: 4px 9px; color: var(--ink-2); background: var(--card); border: 1px solid var(--line-2); border-radius: 999px; font-size: 12px; line-height: 1.4; transition: background-color .15s, border-color .15s; }
+.reaction-btn b { font-weight: 600; }
+.reaction-btn:hover { background: var(--cream); border-color: #D8BBA5; }
+.reaction-btn.on { color: #9C380D; background: var(--brand-soft); border-color: #F3B291; }
+.reaction-btn:disabled { cursor: wait; opacity: .65; }
+.reaction-names { padding-left: 5px; border-left: 1px solid #D6C5B7; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-open { margin-left: auto; flex: none; min-height: 30px; }
+.reply-options { margin-top: 12px; padding: 12px; background: var(--cream); border-radius: 12px; }
+.reply-options > p { margin-bottom: 8px; color: var(--ink-2); font-size: 12.5px; }
+.reply-options-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.reply-options-actions { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; }
+.reply-options-actions .link { font-size: 12px; }
+.reply-options-actions button:disabled { opacity: .6; cursor: wait; }
+.reply-composer { margin-top: 12px; padding: 12px; background: var(--cream); border-radius: 12px; }
+.reply-composer > p { font-size: 12.5px; color: var(--ink-2); margin-bottom: 8px; }
+.reply-composer textarea { border: 1px solid var(--line-2); border-radius: 8px; padding: 9px 10px; background: #fff; min-height: 70px; font-size: 14px; }
+.reply-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 9px; }
+.reply-error { margin-top: 8px; font-size: 12.5px; }
+.comment-own-actions { align-self: stretch; margin-top: 6px; }
+.comment-own-buttons { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.comment-own-buttons button:disabled { cursor: default; opacity: .6; }
+.comment-edit-form { margin-top: 8px; padding: 12px; background: var(--cream); border-radius: 12px; }
+.comment-edit-form > p { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.comment-edit-hint { display: block; color: var(--muted); margin-bottom: 10px; }
+.comment-edit-form textarea { padding: 9px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; font-size: 14px; }
+.ev.comment-withdrawn { opacity: 1; }
+.ev.comment-withdrawn .ev-text { color: var(--muted); }
+.ev-reply-source { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.ev-reply-source a { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ev[data-targeted="true"] { background: #FFF2E6; scroll-margin-top: calc(var(--top) + 20px); }
+.comment-box .mention-editor textarea { min-height: 30px; }
+.comment-box .mention-tools small { font-size: 11px; }
+@media (max-width: 600px) {
+  .event-feedback-tools { flex-wrap: wrap; }
+  .reaction-btn { min-height: 36px; }
+  .reply-open { min-height: 36px; }
+  .mention-tools small { flex-basis: 100%; }
+  .comment-box { align-items: flex-start; }
+  .comment-box > .btn { margin-top: 2px; }
+  .comment-box .mention-tools small { display: none; }
+}

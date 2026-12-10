@@ -1,0 +1,35 @@
+{
+  "commit": "4b471f630e8c65b169f34b3fefbe3d12837ebc9e",
+  "release": "20261125T153658Z-4b471f630e8c",
+  "image": "goal-together-app:20261125T153658Z-4b471f630e8c",
+  "image_id": "sha256:61c375fa58ead5bbb0ae31a29bd3bc5d9d9a39ffaf7be220735e76bb7b80b735",
+  "platform": "linux/amd64",
+  "image_archive_sha256": "584b7287e59bc8e3d5f5256ce2050dc43d96fd075ff0ce789f2375d7a14c7924",
+  "verification_policy": {
+    "full_regression": "skipped_per_explicit_user_request",
+    "business_acceptance": "skipped_per_explicit_user_request",
+    "local_build": "production_frontend_compilation",
+    "scope": "mention_layout_only"
+  },
+  "status": "published",
+  "origin": "https://goal.tywldx.ltd",
+  "database_migrations_changed": false,
+  "backup": {
+    "path": "/srv/goal-together/backups/20261125T153658Z-4b471f630e8c.dump",
+    "bytes": 43108,
+    "sha256": "34a7113e27d9005cdbb95f763833f5b354bd4925e222d2611d764c88bede53e0",
+    "restore_list_verified": true
+  },
+  "cleanup": {
+    "removed_images": [
+      "goal-together-app:20261125T151943Z-0bdcedd8eace"
+    ],
+    "skipped_images": [],
+    "recovery_archive_pending": [],
+    "cleanup_error": null
+  },
+  "free_gib": 27.54,
+  "other_containers_unchanged": 12,
+  "service_health": "formal/demo HTTPS and actual image identity verified",
+  "visual_business_acceptance": "not_run_per_user_request"
+}
