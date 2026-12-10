@@ -176,7 +176,7 @@ def receive(config, metadata, load_image=True):
         receipt = dict(entry, status='published', origin='https://'+config['domain'], identity='ready', previous=prior)
         server.write_json(destination / 'receipt.json', receipt)
         try:
-            receipt.update(server.cleanup(root, config['keep_images']))
+            receipt.update(server.cleanup(root, config['keep_images'], verified_recovery_images=set()))
         except Exception as error:
             receipt['cleanup_error'] = type(error).__name__
         server.write_json(destination / 'receipt.json', receipt)

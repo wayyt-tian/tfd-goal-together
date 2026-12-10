@@ -14,8 +14,8 @@
   "files": [
     {
       "path": ".agents/skills/goal-together-release/SKILL.md",
-      "bytes": 6219,
-      "sha256": "1aa04dc4dd502ab72da897a71e66d234076b80f07b3d44b25d3495d4b23db418"
+      "bytes": 6294,
+      "sha256": "ee2ab768a54ad73d41d294ceb1778554d7abc7335e13f6373c55e12bad17f48b"
     },
     {
       "path": ".agents/skills/goal-together-release/agents/openai.yaml",
@@ -44,13 +44,13 @@
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/server.py",
-      "bytes": 22349,
-      "sha256": "b4ed91aa882d871d7fb394cf30443ff187ff1518ff67cdfe9bd08eec859fe285"
+      "bytes": 22488,
+      "sha256": "f1f3a7cb1fc3acd84c0f870ce792ea9b7a850464a008a5828a48e8d5d6699011"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/streaming.py",
-      "bytes": 13118,
-      "sha256": "562c578493206c1ad1bed55f7bbeb06f19ec5540639789ee1d31741b3e036759"
+      "bytes": 13150,
+      "sha256": "27e6566f5f4c311a270e6c728c73a4cbd1c2e39518dfe028eaf221417faad5c8"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/tls.py",
@@ -863,6 +863,11 @@
       "sha256": "dd82d23175a1d93f370293df2d040755965da747ff80af5641664792f4f0a939"
     },
     {
+      "path": "docs/validation/共创台Ubuntu发布-20261210.md",
+      "bytes": 3969,
+      "sha256": "212c8c22b3246b07b958778c6e97340bb6070d17b3d465e68e76ebb47b7b53f6"
+    },
+    {
       "path": "docs/产品说明.md",
       "bytes": 3730,
       "sha256": "e0043131e63ed61e9c63a7331156c7df2d517c56634b29ecddf97ad0cb27d9fc"
@@ -1194,8 +1199,8 @@
     },
     {
       "path": "tests/test-streaming-release.py",
-      "bytes": 4215,
-      "sha256": "f5841b4416a92b76cb23370d29157fc621cca5ad524f9367b2be28889fb8bbe8"
+      "bytes": 5337,
+      "sha256": "74a4c896d38b23a23e7eef86e9f9a7479af788c7ac36de76c803850f43f05c8b"
     },
     {
       "path": "tests/test-workbench-migration.cjs",

@@ -45,7 +45,7 @@ SSH 必须批处理、公钥认证、严格主机校验，禁用密码、交互�
 
 ## 清理与回退
 
-默认 `keep_images=1`，只逐个删除带本项目归属标签且没有任何容器引用的旧标签。旧镜像缺少已核验的回退材料时列入 `recovery_archive_pending` 并保留，不能伪造记录绕过保护。不能删除其他项目、基础镜像、停止容器、数据库、卷或未知文件。
+默认 `keep_images=1`，只逐个删除带本项目归属标签且没有任何容器引用的旧标签。流式发布不会仅凭历史归档字段认定本机存在恢复材料。旧镜像缺少已核验的回退材料时列入 `recovery_archive_pending` 并保留，不能伪造记录绕过保护。不能删除其他项目、基础镜像、停止容器、数据库、卷或未知文件。
 
 禁止全局 prune、force 删除及 `compose down -v`。独立清理先验证当前镜像与成功记录、本机和 HTTPS 的两个模式，确认无其他发布或上传活动。清理结果分别报告 removed_images、skipped_images、recovery_archive_pending、cleanup_error 和剩余空间。数据库归档恢复按 `scripts/restore-backup.cjs` 先恢复到独立空库检查，不直接覆盖线上库。
 
