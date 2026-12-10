@@ -26,7 +26,8 @@ services:
       DEMO_DATABASE_URL: postgres://goal_together:${POSTGRES_PASSWORD}@postgres:5432/goal_together_demo
       GUOQI_DUAL: '1'
       GUOQI_DATA_DIR: /data/workbench
-      BACKUP_DIR: /data/backups
+      CHUANGLANG_ORIGIN: ${CHUANGLANG_ORIGIN:?缺少创浪岛地址}
+      CHUANGLANG_IDENTITY_KEY: ${CHUANGLANG_IDENTITY_KEY:?缺少统一身份密钥}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?缺少正式 HTTPS 地址}
       HOST: 0.0.0.0
       PORT: '4173'
@@ -35,7 +36,6 @@ services:
       - '127.0.0.1:${APP_PORT:-4182}:4173'
     volumes:
       - app-data:/data/workbench
-      - backups:/data/backups
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:4173/formal/api/session').then(async r=>{const j=await r.json();process.exit(r.ok&&j.mode==='formal'&&!j.demo?0:1)}).catch(()=>process.exit(1))"]
       interval: 5s
