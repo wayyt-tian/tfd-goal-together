@@ -222,7 +222,7 @@ def cleanup_plan(images, container_image_ids, keep_refs):
     return sorted(set(remove))
 
 
-def cleanup(root, keep):
+def cleanup(root, keep, verified_recovery_images=None):
     if keep < 1:
         raise RuntimeError('至少保留当前成功版本。')
     state = json.loads((root / 'state.json').read_text())
@@ -235,6 +235,8 @@ def cleanup(root, keep):
     # 旧版工具未在站外保留归档，不能仅凭修改保留数量丢掉唯一回退材料。
     previous = state.get('previous')
     archived = {item['image'] for item in state.get('successful', []) if item.get('recovery_archive') and item.get('image_archive_sha256')}
+    if verified_recovery_images is not None:
+        archived.intersection_update(verified_recovery_images)
     recovery_pending = [previous] if previous and previous not in archived else []
     keep_refs.update(recovery_pending)
     ids = run(['docker', 'ps', '-aq']).split()

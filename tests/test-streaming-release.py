@@ -46,7 +46,7 @@ class StreamingTests(unittest.TestCase):
     def test_backup_verifies_database_stream_without_dump_file(self):
         self.assertIn('backupDatabase(db', streaming.BACKUP)
         self.assertIn('readBackup(db,reference)', streaming.BACKUP)
-        self.assertIn("['--list']", streaming.BACKUP)
+        self.assertIn("['--file=/dev/null']", streaming.BACKUP)
         self.assertNotIn('writeFile', streaming.BACKUP)
         self.assertNotIn('createWriteStream', streaming.BACKUP)
 
@@ -60,6 +60,22 @@ class StreamingTests(unittest.TestCase):
         new = json.loads(json.dumps(old))
         new['services']['postgres']['image']='postgres:17'
         self.assertFalse(streaming.storage_matches(old,new))
+
+    def test_stream_release_does_not_trust_historical_archive_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            old='goal-together-app:old'
+            (root/'state.json').write_text(json.dumps({'current':'goal-together-app:new','previous':old,'successful':[{'image':old,'recovery_archive':'missing/image.tar','image_archive_sha256':'a'*64}]}))
+            info={'Id':'old-id','RepoTags':[old],'Config':{'Labels':{streaming.server.LABEL:streaming.server.OWNER}}}
+            def run(args,**kwargs):
+                if args[1:3]==['ps','-aq']:return ''
+                if args[1:3]==['image','ls']:return 'old-id'
+                return json.dumps(info)
+            with patch.object(streaming.server,'run',side_effect=run),patch.object(streaming.server.subprocess,'run') as mutation:
+                result=streaming.server.cleanup(root,1,verified_recovery_images=set())
+                self.assertEqual(result['removed_images'],[])
+                self.assertEqual(result['recovery_archive_pending'],[old])
+                mutation.assert_not_called()
 
     def test_compose_retains_database_definition_and_unmounts_file_backups(self):
         compose = (SCRIPTS.parent / 'assets/compose.yaml').read_text()
