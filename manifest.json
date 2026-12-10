@@ -14,8 +14,8 @@
   "files": [
     {
       "path": ".agents/skills/goal-together-release/SKILL.md",
-      "bytes": 6194,
-      "sha256": "c4ced7bf65c35da8293e8ca741e9da8de52a5cd3cfc12ba4dd6cca3f005ab71a"
+      "bytes": 6219,
+      "sha256": "1aa04dc4dd502ab72da897a71e66d234076b80f07b3d44b25d3495d4b23db418"
     },
     {
       "path": ".agents/skills/goal-together-release/agents/openai.yaml",
@@ -49,8 +49,8 @@
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/streaming.py",
-      "bytes": 13108,
-      "sha256": "16e159bef220f67a550f616542df1fb28ba38dea19dd2884707a696957859465"
+      "bytes": 13118,
+      "sha256": "562c578493206c1ad1bed55f7bbeb06f19ec5540639789ee1d31741b3e036759"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/tls.py",
@@ -1194,8 +1194,8 @@
     },
     {
       "path": "tests/test-streaming-release.py",
-      "bytes": 4205,
-      "sha256": "e85361c6b02be75c2442b3c8eed24f2a282fd7895554c2dfa4dcf0659ed4d445"
+      "bytes": 4215,
+      "sha256": "f5841b4416a92b76cb23370d29157fc621cca5ad524f9367b2be28889fb8bbe8"
     },
     {
       "path": "tests/test-workbench-migration.cjs",
