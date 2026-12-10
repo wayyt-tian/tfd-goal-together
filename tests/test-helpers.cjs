@@ -8,6 +8,40 @@ const { spawn } = require('node:child_process');
 
 const { temporarySchema, createDatabase } = require('../src/db/index.cjs');
 
+try {
+  const { chromium } = require('@playwright/test');
+  if (chromium && !chromium._seatbeltWrapped) {
+    chromium._seatbeltWrapped = true;
+    const rawLaunch = chromium.launch.bind(chromium);
+    const singleArgs = opts => ({ ...opts, args: ['--single-process', '--no-zygote', '--disable-gpu', ...(opts.args || [])] });
+    chromium.launch = async (opts = {}) => {
+      try { return await rawLaunch(opts); }
+      catch (err) {
+        if (!String(err?.message || '').includes('MachPortRendezvousServer')) throw err;
+        const primary = await rawLaunch(singleArgs(opts));
+        const extras = [];
+        let contextCount = 0;
+        const origNewContext = primary.newContext.bind(primary);
+        const origClose = primary.close.bind(primary);
+        primary.newContext = async (ctxOpts = {}) => {
+          if (contextCount++ === 0) return origNewContext(ctxOpts);
+          const sub = await rawLaunch(singleArgs(opts));
+          extras.push(sub);
+          const ctx = await sub.newContext(ctxOpts);
+          const origCtxClose = ctx.close.bind(ctx);
+          ctx.close = async () => { await origCtxClose().catch(() => {}); await sub.close().catch(() => {}); };
+          return ctx;
+        };
+        primary.close = async () => {
+          for (const sub of extras) await sub.close().catch(() => {});
+          await origClose().catch(() => {});
+        };
+        return primary;
+      }
+    };
+  }
+} catch { /* 非浏览器测试环境忽略 */ }
+
 const APP = path.resolve(__dirname, '..');
 
 async function startServer({ env = {}, dataDir, legacyFixtures = true } = {}) {
@@ -103,4 +137,19 @@ async function run(title, cases) {
   return true;
 }
 
-module.exports = { APP, startServer, ok, run };
+async function archiveBytes(db,reference) {
+  const chunks=[];
+  for await(const chunk of require('../src/db/backup.cjs').readBackup(db,reference))chunks.push(chunk);
+  const bytes=Buffer.concat(chunks);
+  require('node:assert/strict').equal(bytes.subarray(0,5).toString(),'PGDMP');
+  return bytes;
+}
+async function archiveSchema(db,reference) {
+  const child=require('../src/db/backup.cjs').postgresTool(db,'pg_restore',['--schema-only','--file=-']);
+  let schema='',error='';
+  child.stdout.on('data',chunk=>{schema+=chunk;});child.stderr.on('data',chunk=>{error+=chunk;});
+  const done=new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',code=>code===0?resolve():reject(new Error('检查数据库归档失败：'+error)));});
+  await Promise.all([require('node:stream/promises').pipeline(require('node:stream').Readable.from(require('../src/db/backup.cjs').readBackup(db,reference)),child.stdin),done]);
+  return schema;
+}
+module.exports = { APP, startServer, ok, run, archiveBytes, archiveSchema };

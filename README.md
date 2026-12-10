@@ -26,7 +26,7 @@ npm run test:smoke
 
 服务器发布使用仓库自带的 [goal-together-release skill](.agents/skills/goal-together-release/SKILL.md)。换机器克隆后，需要 Python 3.10+、Git、OpenSSH、Docker 和操作者自己的服务器访问权限；在本机完成隔离数据库测试与镜像构建，再上传服务器校验和部署。目标为 `https://goal.tywldx.ltd`，按 50GB 小盘预算运维，回滚镜像归档保存在开发机；发布验收后默认只保留当前版本及容器引用，清理本项目旧镜像。命令、凭据准备与实际发布状态见 [服务器发布](docs/15_服务器发布.md)。
 
-正式入口为 `/formal/`，演示为 `/demo/`；登录页和头像菜单可切换。默认端口 4173，可通过环境设置 4180。正式库使用 `DATABASE_URL`，从空白开始；手机号和密码登录，首次配置凭证位于本机 `.data/formal/setup-token.json`。`npm run demo` 保持独立虚构演示。**不读取或迁移旧 SQLite 数据**；`GUOQI_DATA_DIR` 现在只控制备份等本地文件，不决定数据库连接。
+正式入口为 `/formal/`，演示为 `/demo/`；登录页和头像菜单可切换。默认端口 4173，可通过环境设置 4180。正式库使用 `DATABASE_URL`，从空白开始；手机号和密码登录，首次配置凭证位于本机 `.data/formal/setup-token.json`。`npm run demo` 保持独立虚构演示。**不读取或迁移旧 SQLite 数据**；`GUOQI_DATA_DIR` 现在只控制初始化凭证和小型迁移报告，不决定数据库连接。
 
 ```text
 src/server.cjs         正式与演示入口分流
@@ -44,3 +44,5 @@ docs/                 产品、开发及交接文档
 ```
 
 [开发与部署](docs/05_本地开发与数据续接.md) · [架构](docs/03_架构与代码地图.md) · [业务规则](docs/02_业务规则与权限.md) · [重构与验证](docs/13_PostgreSQL与React重构.md) · [正式模式与账号管理](docs/14_正式模式与账号管理.md)
+
+创浪岛统一登录、局域网配置、URL 状态及数据库回退归档见 [统一身份与局域网](docs/16_统一身份与局域网.md)。

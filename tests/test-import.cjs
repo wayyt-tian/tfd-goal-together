@@ -49,7 +49,9 @@ const ROWS = [
     return { status: result.status, json, stderr, stdout: result.stdout };
   };
   const s = await startServer({ dataDir, env: { GUOQI_TODAY: '2026-11-24' } });
-  const { call } = s;
+  // 本套件会同步执行 CLI，期间客户端事件循环无法处理服务端的空闲连接关闭。
+  // 每次请求独立连接，避免较慢的仿真环境复用已超时的连接；不重试写请求。
+  const call = (who, method, url, body, extra = {}) => s.call(who, method, url, body, { Connection: 'close', ...extra });
   const ids = {};
   const users = async () => ok(await call('owner', 'GET', '/api/admin/users')).users;
   const byName = (list, name) => list.find(user => user.name === name);
@@ -88,7 +90,7 @@ const ROWS = [
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.json.mode, '已写入');
         assert.equal(result.json.reportingLines, 4, '手工设置过上级的人不被覆盖');
-        assert.ok(fs.existsSync(result.json.backup) && /before-contact-import-/.test(result.json.backup));
+        assert.equal((await require('../src/db/backup.cjs').backupInfo(s.database,result.json.backup)).label,'before-contact-import');
         const list = await users();
         const lead = byName(list, '虚构内容负责人'), cut = byName(list, '虚构成片同学'), growth = byName(list, '虚构新部门同学'), alias = byName(list, '虚构双名'), manual = byName(list, '手工成员');
         assert.deepEqual([lead.dept, lead.managerId, lead.title, lead.loginConfigured], ['内容业务', 1, '负责人', false]);

@@ -8,7 +8,7 @@ const {workbook}=require('../fixtures/directory.cjs');
 (async()=>{
  const s=await startServer({legacyFixtures:false,env:{GUOQI_DUAL:'1',GUOQI_TODAY:'2026-11-25'}});
  const browser=await chromium.launch();const contexts=[];const errors=[];
- const evidence=path.resolve(__dirname,'../../docs/validation/formal-20261125');fs.mkdirSync(evidence,{recursive:true});
+ const evidence=path.resolve(__dirname,'../../test-results/formal');fs.mkdirSync(evidence,{recursive:true});
  async function pageFor(){const context=await browser.newContext({viewport:{width:1366,height:900},timezoneId:'Asia/Shanghai',reducedMotion:'reduce'});contexts.push(context);const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));return p;}
  const page=await pageFor();let member,admin,root,child,memberId;
  const dialog=()=>page.locator('dialog[open]').last();
@@ -24,6 +24,22 @@ const {workbook}=require('../fixtures/directory.cjs');
    await page.screenshot({path:path.join(evidence,'formal-setup.png'),fullPage:true});
    await page.locator('[name=name]').fill('虚构浏览器正式负责人');await page.locator('[name=phone]').fill('13900009301');await page.locator('[name=password]').fill('虚构浏览器正式密码1234');await page.locator('[name=confirmPassword]').fill('虚构浏览器正式密码1234');await page.locator('[name=setupToken]').fill(JSON.parse(fs.readFileSync(path.join(s.dir,'formal/setup-token.json'))).token);
    await page.locator('[type=submit]').click();await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);assert.equal(await page.locator('.nav a').count(),4);
+  }],
+  ['创收共创台入口可打开独立页面，各宽度保持布局',async()=>{
+   await page.context().route('https://gtm.tywldx.ltd/**',route=>route.fulfill({contentType:'text/html',body:'<title>创收共创台测试入口</title>'}));
+   for(const width of [1366,768,390]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`创收入口在 ${width} 像素溢出`);
+   }
+   await page.setViewportSize({width:1366,height:900});
+   const popupPromise=page.waitForEvent('popup');
+   await page.locator('.top-tools > [data-act=open-chuanglang]').click();
+   const popup=await popupPromise;await popup.waitForURL('https://gtm.tywldx.ltd/');
+   assert.equal(await popup.evaluate(()=>window.opener),null);await popup.close();
+   await page.locator('.me-menu summary').click();
+   assert.equal(await page.locator('.me-menu [data-act=open-chuanglang]').innerText(),'创收共创台');
+   await page.locator('.me-menu summary').click();
+   await page.context().unroute('https://gtm.tywldx.ltd/**');
   }],
   ['组织和普通账号从页面创建，成员通过链接设置密码',async()=>{
    await page.goto(s.origin+'/formal/#/admin/org');await page.locator('[data-act=add-dept]').click();await dialog().locator('[name=name]').fill('虚构页面业务部');await dialog().locator('[data-submit]').click();await page.waitForFunction(()=>!document.querySelector('dialog[open]'));await page.getByText('虚构页面业务部',{exact:true}).waitFor();
@@ -60,6 +76,13 @@ const {workbook}=require('../fixtures/directory.cjs');
   ['模式切换保留各自登录态，演示数据不会带入正式',async()=>{
    await page.locator('.me-menu summary').click();await page.locator('[data-act=switch-mode]').click();await page.waitForURL('**/demo/');await page.locator('[data-user]').first().click();await page.waitForSelector('.demo-ribbon');
    await page.locator('.me-menu summary').click();await page.locator('[data-act=switch-mode]').click();await page.waitForURL('**/formal/');await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);const goals=(await api(page,'GET','/api/bootstrap')).data.goals;assert.equal(goals.filter(g=>!g.parentId).length,1);
+  }],
+  ['直接打开动态筛选并登录，异步页面可恢复且不报错',async()=>{
+   const direct=await pageFor();await direct.goto(s.origin+'/formal/#/pulse?filter=mine');
+   await direct.locator('[name=phone]').fill('13900009301');await direct.locator('[name=password]').fill('虚构浏览器正式密码1234');await direct.locator('[type=submit]').click();
+   await direct.locator('[data-filter=mine].on').waitFor();await direct.reload();await direct.locator('[data-filter=mine].on').waitFor();
+   await direct.locator('[data-filter=help]').click();await direct.locator('[data-filter=help].on').waitFor();await direct.goBack();await direct.locator('[data-filter=mine].on').waitFor();
+   assert.deepEqual(errors,[]);
   }],
   ['新增管理内容在手机宽度可操作，无脚本错误或横向溢出',async()=>{
    await page.setViewportSize({width:390,height:844});await page.goto(s.origin+'/formal/#/admin/data');await page.getByRole('heading',{name:'运行状态'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(evidence,'owner-data-mobile.png'),fullPage:true});

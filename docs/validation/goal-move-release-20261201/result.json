@@ -1,0 +1,280 @@
+{
+  "日期": "2026-12-01",
+  "状态": "已上线并完成验收",
+  "正式入口": "https://goal.tywldx.ltd/formal/",
+  "运行版本": {
+    "commit": "f18a3180660b3428289b427fe524ac5088dfb35a",
+    "release": "20261201T043000Z-f18a3180660b",
+    "image": "goal-together-app:20261201T043000Z-f18a3180660b",
+    "image_id": "sha256:d0cbde613aa1289300579f9f5109406278092076609803a5d44a835ad5027dde",
+    "platform": "linux/amd64",
+    "image_archive_sha256": "ee84fc621253809e9acde10985e5ab405d1b0e88363954e32db600542a9cf568"
+  },
+  "本地": {
+    "接口组数": 13,
+    "接口用例": 121,
+    "浏览器用例": 61,
+    "发布工具用例": 27,
+    "镜像内完整回归": true,
+    "界面检测发现": []
+  },
+  "本轮边界修复": [
+    "已归档下级计入六层上限，恢复不会超层",
+    "移动使用打开时版本，过期提交拒绝并保留选择",
+    "未保存编辑阻止跳转并在可见区域提示",
+    "无查看权限时不返回旧上级标题"
+  ],
+  "线上业务": {
+    "检查": [
+      {
+        "check": "正式入口和登录隔离只读检查",
+        "status": "通过"
+      },
+      {
+        "check": "虚构身份从演示入口登录并展示主导航",
+        "status": "通过"
+      },
+      {
+        "check": "从UI新建数字自主根目标并邀请同事",
+        "status": "通过"
+      },
+      {
+        "check": "UI编辑目标、移除和重新邀请协作者",
+        "status": "通过"
+      },
+      {
+        "check": "UI创建数字子目标、嵌套动作并拆给一位成员",
+        "status": "通过"
+      },
+      {
+        "check": "数字进展、自评求助和增量汇总跨用户实时更新",
+        "status": "通过"
+      },
+      {
+        "check": "负数说明与冲减下限校验，合法冲减只追加流水",
+        "status": "通过"
+      },
+      {
+        "check": "UI完成并重新打开嵌套动作",
+        "status": "通过"
+      },
+      {
+        "check": "成员记进展、本人撤回及恢复，数字汇总保持正确",
+        "status": "通过"
+      },
+      {
+        "check": "评论@、工作台通知和收到赞加油只展示实际选中结果",
+        "status": "通过"
+      },
+      {
+        "check": "文字回复可更正或撤回，非作者拒绝，通知与历史隐私正确",
+        "status": "通过"
+      },
+      {
+        "check": "评论更正、撤回和重新编辑新增流水，原文对他人隐藏",
+        "status": "通过"
+      },
+      {
+        "check": "月份切换、刷新前进后退及新建默认周期一致",
+        "status": "通过"
+      },
+      {
+        "check": "成员搜索、个人主页及管理页面只读可用",
+        "status": "通过"
+      },
+      {
+        "check": "编辑版本冲突显示中文提示且保留草稿",
+        "status": "通过"
+      },
+      {
+        "check": "目标归档和设置页恢复保留原数据",
+        "status": "通过"
+      },
+      {
+        "check": "收回权限后自己的旧记录不泄露新目标标题，目标和更正接口拒绝",
+        "status": "通过"
+      },
+      {
+        "check": "集中40条虚构动态实时补页无缺口，搜索与分页不跳过记录",
+        "status": "通过"
+      },
+      {
+        "check": "桌面平板手机主要页面、弹层、导航与评论操作无横向溢出",
+        "status": "通过"
+      },
+      {
+        "check": "新版快速记进展、支撑指标与护栏、成果快照入口及消息中心",
+        "status": "通过"
+      },
+      {
+        "check": "移动路径三端预览、双端汇总与同事实时可见，移回后原历史完整",
+        "status": "通过"
+      },
+      {
+        "check": "正式仍未认证、浏览器和资源无异常、写入全部在允许范围",
+        "status": "通过"
+      },
+      {
+        "check": "最终归档临时目标树并退出",
+        "status": "通过",
+        "targetCount": 4
+      }
+    ],
+    "脚本异常": 0,
+    "资源异常": 0,
+    "越界写入": 0,
+    "受控写次数": 91,
+    "预期拒绝数": 7,
+    "临时目标数": 4,
+    "最终归档并退出": true,
+    "限制": [
+      "正式模式只检查未认证入口，未执行真实账号登录或正式业务写入。",
+      "未改成员、部门、规则、通讯录或备份；这些管理页面仅检查可访问性。",
+      "自主目标按产品规则由发起人邀请或移除协作者，不覆盖公司目标的自主加入/退出。",
+      "浏览器仅Chromium；未覆盖真实触屏、读屏软件或生产并发性能，40条动态只验证完整性。"
+    ]
+  },
+  "线上界面": {
+    "身份数": 4,
+    "宽度": [
+      1366,
+      768,
+      390
+    ],
+    "主截图步骤": 188,
+    "路径弹层步骤": 9,
+    "帮助关闭焦点场景": 18,
+    "发现": [],
+    "脚本异常": 0,
+    "资源异常": 0,
+    "越界写入": 0,
+    "限制": [
+      "不使用真实正式账号，不写目标、进展、通知已读、新手引导或管理数据。",
+      "不验证生产并发、真实触屏或读屏软件，不等于完整无障碍合规认证。",
+      "检查可见入口、表单草稿、候选和菜单，不提交任何业务写表单；写入功能闭环由独立验收承担。",
+      "错误提示使用浏览器局部拦截模拟服务错误，未修改服务器。"
+    ]
+  },
+  "发布": {
+    "入口与资源": [
+      {
+        "path": "/formal/",
+        "status": 200,
+        "matches_image": true
+      },
+      {
+        "path": "/formal/api/session",
+        "status": 200,
+        "mode": "formal",
+        "authenticated": false
+      },
+      {
+        "path": "/demo/",
+        "status": 200,
+        "matches_image": true
+      },
+      {
+        "path": "/demo/api/session",
+        "status": 200,
+        "mode": "demo",
+        "authenticated": false
+      },
+      {
+        "path": "/static/account-BVFnfqCu.js",
+        "status": 200,
+        "bytes": 2975,
+        "sha256": "976b46936a089aac8d2199b0c0fefc2a0fea44575d4c3784267e9c4a019cb602",
+        "matches_image": true
+      },
+      {
+        "path": "/static/admin-0xcRJkGA.js",
+        "status": 200,
+        "bytes": 40010,
+        "sha256": "8f750e4dd95f3267368a8687c3ed5ab189dfa971e63d5b10051b3d11d8e6acc4",
+        "matches_image": true
+      },
+      {
+        "path": "/static/goal-CzerFVJH.js",
+        "status": 200,
+        "bytes": 23301,
+        "sha256": "715d57ebb585666ad4cf7abfba13abaccadb6aec79a04a56f18b1ba226b82db4",
+        "matches_image": true
+      },
+      {
+        "path": "/static/index-ZuMQ37Qw.js",
+        "status": 200,
+        "bytes": 419614,
+        "sha256": "f22bcc1e95fae3114aa99188bcdb7ed186d580786bd8b1526e5deed53ad63941",
+        "matches_image": true
+      },
+      {
+        "path": "/static/index-vA_4BP-w.css",
+        "status": 200,
+        "bytes": 95038,
+        "sha256": "a11972dfcc49c4e51747155bb05a84bbb554ed9376f3f7adea3eaef2f849fad4",
+        "matches_image": true
+      },
+      {
+        "path": "/static/person-D79wl-7m.js",
+        "status": 200,
+        "bytes": 19616,
+        "sha256": "2c6e6ced9241befd60c39fe05aeb7bb2f8ddb8832f27e5addf7a7f6d6acf9e53",
+        "matches_image": true
+      },
+      {
+        "path": "/static/pulse-f9KQzO0_.js",
+        "status": 200,
+        "bytes": 3923,
+        "sha256": "06f1344795cc5404678a13ec913edf8880091dfea8176e35f15dd402a02209ea",
+        "matches_image": true
+      },
+      {
+        "path": "/static/records-DjBAyVId.js",
+        "status": 200,
+        "bytes": 4673,
+        "sha256": "616aba02dde8c8517fc6e720beab047be242d4a167c72585eec8434037dd92f0",
+        "matches_image": true
+      },
+      {
+        "path": "/static/team-CN9domKn.js",
+        "status": 200,
+        "bytes": 6920,
+        "sha256": "077cf32c9380f4eca219619ddd6ebf3387a848d5ff2d54a1dfdebdf1f8ab7686",
+        "matches_image": true
+      }
+    ],
+    "数据库迁移": [
+      "001-initial.sql",
+      "002-formal.sql",
+      "003-collaboration.sql",
+      "004-reaction-cheer.sql",
+      "005-workbench-upgrade.sql"
+    ],
+    "本轮新增迁移": false,
+    "正式库备份": {
+      "bytes": 64004,
+      "sha256": "6476b45fccca6254df9dd3da2b1398bd06b18e421a52f247f8da743f8e20bc06",
+      "pg_restore_list": true
+    },
+    "其他容器未重启": 14,
+    "其他抽查入口未变化": true,
+    "镜像清理": {
+      "removed_images": [
+        "goal-together-app:20261130T065914Z-0449649886ab"
+      ],
+      "skipped_images": [],
+      "recovery_archive_pending": [],
+      "cleanup_error": null
+    },
+    "剩余GiB": 31.91
+  },
+  "实际边界": "正式仅未认证读取；真实业务和账号无测试写入。跨公司/个人范围、权限拒绝、并发和归档深度在独立测试库验证。未执行正式库回退、真实触屏、读屏、多浏览器及生产压测。",
+  "本机资源回收": {
+    "本轮测试容器及其匿名卷已回收": true,
+    "专用测试环境恢复停止": true,
+    "其他专用环境未改变": true,
+    "全局DockerContext未改变": true,
+    "发布镜像及哈希继续保留": true
+  },
+  "验收脚本修正": "前序撤权用例已更换目标负责人，原同事此时为协作者；首轮误要求其看到管理操作。改为验证实时可见且无代移入口后，完整23组重新通过，首轮临时树也已归档。"
+}
