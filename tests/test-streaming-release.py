@@ -50,6 +50,17 @@ class StreamingTests(unittest.TestCase):
         self.assertNotIn('writeFile', streaming.BACKUP)
         self.assertNotIn('createWriteStream', streaming.BACKUP)
 
+    def test_unused_file_backup_volume_can_disappear_only_from_normalized_config(self):
+        old = {'services':{'postgres':{'image':'postgres:16-alpine'}},'networks':{'default':{'name':'goal-together_default'}},'volumes':{'postgres-data':{'name':'goal-together_postgres-data'},'backups':{'name':'goal-together_backups','labels':{streaming.server.LABEL:streaming.server.OWNER}}}}
+        new = json.loads(json.dumps(old))
+        new['volumes'].pop('backups')
+        self.assertTrue(streaming.storage_matches(old,new))
+        new['volumes'].pop('postgres-data')
+        self.assertFalse(streaming.storage_matches(old,new))
+        new = json.loads(json.dumps(old))
+        new['services']['postgres']['image']='postgres:17'
+        self.assertFalse(streaming.storage_matches(old,new))
+
     def test_compose_retains_database_definition_and_unmounts_file_backups(self):
         compose = (SCRIPTS.parent / 'assets/compose.yaml').read_text()
         self.assertIn('postgres-data:/var/lib/postgresql/data', compose)

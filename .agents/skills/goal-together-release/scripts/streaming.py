@@ -91,6 +91,15 @@ def runtime_values(file):
     return dict(line.split('=', 1) for line in file.read_text().splitlines() if line and not line.startswith('#'))
 
 
+def storage_matches(current, proposed):
+    old = dict(current.get('volumes') or {})
+    new = proposed.get('volumes') or {}
+    backup = old.get('backups')
+    if 'backups' not in new and backup == {'name':'goal-together_backups','labels':{server.LABEL:server.OWNER}}:
+        old.pop('backups')
+    return current['services']['postgres'] == proposed['services']['postgres'] and current.get('networks') == proposed.get('networks') and old == new
+
+
 def configure(root):
     file = root / 'shared/runtime.env'
     values = runtime_values(file)
@@ -106,7 +115,7 @@ def configure(root):
     candidate = HERE.parent / 'assets/compose.yaml'
     current = json.loads(server.compose(root, 'config', '--format', 'json'))
     proposed = json.loads(server.run(['docker', 'compose', '--project-name', 'goal-together', '--project-directory', str(root), '--env-file', str(file), '-f', str(candidate), 'config', '--format', 'json']))
-    if current['services']['postgres'] != proposed['services']['postgres'] or current.get('networks') != proposed.get('networks') or current.get('volumes') != proposed.get('volumes'):
+    if not storage_matches(current, proposed):
         raise RuntimeError('拒绝更改现有数据库、网络或卷定义。')
     target.write_bytes(candidate.read_bytes())
 
@@ -122,7 +131,11 @@ def receive(config, metadata):
         server.run(['docker', 'image', 'load'], capture=False)
         actual_id = verify_image(metadata)
         destination = root / 'releases' / metadata['release']
-        destination.mkdir(mode=0o700, exist_ok=False)
+        if destination.exists():
+            prior_metadata = json.loads((destination / 'source.json').read_text())
+            if (destination / 'receipt.json').exists() or prior_metadata != metadata:
+                raise RuntimeError('发布目录已成功或属于另一镜像，拒绝复用。')
+        destination.mkdir(mode=0o700, exist_ok=True)
         server.write_json(destination / 'source.json', metadata)
         prior_env = (root / 'shared/runtime.env').read_bytes()
         prior_compose = (root / 'compose.yaml').read_bytes()
