@@ -31,7 +31,8 @@ const dataDirectory = options.dataDirectory || DATA_DIRECTORY;
 const TODAY_OVERRIDE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.GUOQI_TODAY || '') ? process.env.GUOQI_TODAY : null;
 const SESSION_MS = 8 * 3600 * 1000;
 const { capabilities, can, canManageAccount } = require('./lib/permissions.cjs');
-const { hashPassword, verifyPassword, passwordValue, digest, setupCredential, issueToken } = require('./lib/accounts.cjs');
+const { hashPassword, verifyPassword, safeEqualDigest, passwordValue, digest, setupCredential, issueToken } = require('./lib/accounts.cjs');
+const { MAX_DEPT_DEPTH } = require('./lib/directory.cjs');
 const database = createDatabase({url: options.url, schema: options.schema});
 try {
 const prior = await database.one("SELECT to_regclass('metadata') AS existing");
@@ -134,8 +135,27 @@ function normalizedPhone(value) {
 function requireOwner(user) {
   requireCondition(user.role === 'owner', '只有公司负责人可以管理组织和成员。', 403);
 }
+function deptChain(id, list = allDepartments()) {
+  const byId = new Map(list.map(d => [d.id, d]));
+  const chain = [];
+  const seen = new Set();
+  for (let cur = byId.get(id); cur && !seen.has(cur.id); cur = cur.parent_id ? byId.get(cur.parent_id) : null) {
+    seen.add(cur.id);
+    chain.unshift(cur);
+  }
+  return chain;
+}
+function deptSubtreeHeight(id, list = allDepartments()) {
+  const children = list.filter(d => d.parent_id === id);
+  return 1 + Math.max(0, ...children.map(c => deptSubtreeHeight(c.id, list)));
+}
 function departmentName(id) {
   return id === null ? '公司直属' : allDepartments().find(d => d.id === id)?.name || '未分配部门';
+}
+function departmentPath(id) {
+  if (id === null || id === undefined) return '公司直属';
+  const chain = deptChain(id);
+  return chain.length ? chain.map(d => d.name).join(' / ') : '未分配部门';
 }
 function adminUser(user, owned = new Map()) {
   const profile = database.context().profiles.find(p => p.user_id === user.id);
@@ -144,6 +164,7 @@ function adminUser(user, owned = new Map()) {
     name: user.name,
     title: user.title || '',
     dept: departmentName(user.department_id),
+    deptPath: departmentPath(user.department_id),
     departmentId: user.department_id,
     managerId: user.manager_id || null,
     managerName: userById(user.manager_id)?.name || '',
@@ -282,7 +303,9 @@ let lastPresence = -1;
 function broadcast(event, data) {
   const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const stream of streams) {
+    if (event === 'seq' && data.seq <= stream.seq) continue;
     try {
+      if (event === 'seq') stream.seq = data.seq;
       stream.response.write(message);
     } catch {
       streams.delete(stream);
@@ -306,27 +329,45 @@ function schedulePresence() {
     }
   }, 1500);
 }
+let pendingSeq = 0;
+let seqTimer = null;
+function flushSeqBroadcast() {
+  if (seqTimer) {
+    clearTimeout(seqTimer);
+    seqTimer = null;
+  }
+  if (pendingSeq > lastBroadcastSeq) {
+    lastBroadcastSeq = pendingSeq;
+    broadcast('seq', { seq: lastBroadcastSeq });
+  }
+}
+function scheduleSeqBroadcast(seq, immediate = false) {
+  if (seq > pendingSeq) pendingSeq = seq;
+  if (immediate) {
+    flushSeqBroadcast();
+    return;
+  }
+  if (seqTimer) return;
+  seqTimer = setTimeout(flushSeqBroadcast, 60);
+  if (seqTimer.unref) seqTimer.unref();
+}
 function afterCommit() {/* 仅由事务提交回调广播，事务内不会提前通知。 */}
 database.setOnCommit(async context => {
   goals.commit(context);
-  await closeRevokedStreams();
+  const orgOrPermChange = context.eventTypes.has('org.changed') || context.eventTypes.has('settings.changed');
+  if (orgOrPermChange) await closeRevokedStreams();
   if (context.seq > lastBroadcastSeq) {
-    lastBroadcastSeq = context.seq;
-    broadcast('seq', {
-      seq: context.seq
-    });
+    scheduleSeqBroadcast(context.seq, orgOrPermChange);
   }
 });
 const stopListening = await database.listen(async data => {
   if(data.seq<=lastBroadcastSeq)return;
   goals.invalidate();
+  // 通知可能早于本进程提交回调抵达，先撤销失效会话，再推送新游标。
   await closeRevokedStreams();
   const row = await database.one('SELECT value FROM event_clock WHERE id=1');
   if (row.value > lastBroadcastSeq) {
-    lastBroadcastSeq = row.value;
-    broadcast('seq', {
-      seq: row.value
-    });
+    scheduleSeqBroadcast(row.value);
   }
 });
 async function closeRevokedStreams() {
@@ -345,7 +386,8 @@ function openStream(request, response, session) {
   const stream = {
     response,
     userId: session.user_id,
-    tokenHash: session.token_hash
+    tokenHash: session.token_hash,
+    seq: goals.currentSeq()
   };
   const mine = [...streams].filter(item => item.userId === session.user_id);
   if (mine.length >= 6) {
@@ -354,7 +396,7 @@ function openStream(request, response, session) {
   }
   streams.add(stream);
   response.write(`retry: 4000\nevent: hello\ndata: ${JSON.stringify({
-    seq: goals.currentSeq(),
+    seq: stream.seq,
     online: online()
   })}\n\n`);
   request.on('close', () => {
@@ -379,10 +421,7 @@ const heartbeat = setInterval(async () => {
     const row = await database.one('SELECT value FROM event_clock WHERE id=1');
     if (row.value > lastBroadcastSeq) {
       goals.invalidate();
-      lastBroadcastSeq = row.value;
-      broadcast('seq', {
-        seq: row.value
-      });
+      scheduleSeqBroadcast(row.value, true);
     }
   } catch {
     console.error('实时连接检查暂时失败，将自动重试。');
@@ -481,6 +520,101 @@ async function api(request, response, pathname) {
     await database.loadCommon();
     return send(response,200,{ok:true});
   }
+  if (pathname === '/api/account/join' && method === 'POST') {
+    requireCondition(!DEMO, '接口不存在。', 404);
+    const JOIN_DENIED = '入驻信息核验未通过，请核对姓名、6 位入驻码及手机号，或联系管理员。';
+    const body = await readBody(request);
+    const name = requiredText(body.name, '你的姓名', 30);
+    const phone = normalizedPhone(body.phone);
+    const code = textValue(body.code, 12);
+    requireCondition(/^\d{6}$/.test(code), '请填写 6 位数字入驻码。');
+    const password = passwordValue(body.password, requireCondition);
+    const ip = request.socket.remoteAddress || 'local';
+    const phoneRateKey = 'join:' + ip + ':' + phone;
+    const phoneFail = failures.get(phoneRateKey);
+    if (phoneFail && phoneFail.count >= 5 && phoneFail.until > Date.now()) {
+      throw new RequestError(429, '尝试次数过多，请 10 分钟后再试。');
+    }
+    const passwordHash = await hashPassword(password);
+    const recordFail = () => {
+      const prev = failures.get(phoneRateKey);
+      failures.set(phoneRateKey, { count: prev?.until > Date.now() ? prev.count + 1 : 1, until: Date.now() + 600000 });
+      if (failures.size > 2000) for (const [k, v] of failures) if (v.until < Date.now()) failures.delete(k);
+    };
+    const denyJoin = async inviteRow => {
+      recordFail();
+      if (inviteRow && !inviteRow.revoked_at && new Date(inviteRow.expires_at).getTime() > Date.now()) {
+        const nextFailures = Number(inviteRow.failures || 0) + 1;
+        if (nextFailures >= Number(inviteRow.max_failures || 20)) {
+          await database.run("UPDATE team_invites SET failures=?, revoked_at=now(), revoked_reason='auto_circuit_breaker' WHERE id=?", nextFailures, inviteRow.id);
+          await audit(null, 'account.team_invite_revoke', inviteRow.created_by);
+          await goals.emit(inviteRow.created_by, 'org.changed', null, null, { action: 'account.team_invite_revoke' });
+        } else {
+          await database.run('UPDATE team_invites SET failures=? WHERE id=?', nextFailures, inviteRow.id);
+        }
+      }
+      return send(response, 400, { error: JOIN_DENIED });
+    };
+    const rawToken = typeof body.token === 'string' ? body.token.trim() : '';
+    const invite = /^[a-f0-9]{64}$/.test(rawToken) ? await database.one('SELECT * FROM team_invites WHERE token_hash=? FOR UPDATE', digest(rawToken)) : null;
+    const codeOk = safeEqualDigest(code, invite?.code_hash);
+    if (!invite || invite.revoked_at || new Date(invite.expires_at).getTime() <= Date.now() || !codeOk) {
+      return await denyJoin(invite);
+    }
+    const inviter = userById(invite.created_by);
+    if (!can(inviter, 'members.manage')) return await denyJoin(invite);
+    const profilesByUser = new Map(database.context().profiles.map(p => [p.user_id, JSON.parse(p.alternate_names || '[]')]));
+    const matchesName = u => u.name === name || (profilesByUser.get(u.id) || []).includes(name);
+    const activeMatched = allUsers().filter(u => u.active && matchesName(u));
+
+    const exactPhoneMatches = activeMatched.filter(u => u.phone === phone);
+    if (exactPhoneMatches.length === 1) {
+      const target = exactPhoneMatches[0];
+      if (target.role === 'owner' || target.password_hash || !canManageAccount(inviter, target)) {
+        return await denyJoin(invite);
+      }
+      const updated = await database.run('UPDATE users SET password_hash=?, version=version+1 WHERE id=? AND password_hash IS NULL', passwordHash, target.id);
+      if (updated.rowCount !== 1) return await denyJoin(invite);
+      await database.run('DELETE FROM sessions WHERE user_id=?', target.id);
+      await database.run('UPDATE account_tokens SET used_at=now() WHERE user_id=? AND used_at IS NULL', target.id);
+      await database.run("UPDATE join_requests SET status='rejected', reviewed_at=now() WHERE status='pending' AND (user_id=? OR phone=?)", target.id, phone);
+      await audit(target.id, 'account.join', target.id);
+      await bumpRevision();
+      await goals.emit(target.id, 'org.changed', null, null, { action: 'account.join' });
+      await database.loadCommon();
+      await goals.prepareModel();
+      if (!allUsers().some(u => u.active && u.role !== 'owner' && !u.password_hash)) {
+        await database.run("UPDATE team_invites SET revoked_at=now(), revoked_reason='completed' WHERE id=? AND revoked_at IS NULL", invite.id);
+      }
+      failures.delete(phoneRateKey);
+      afterCommit();
+      return await setSession(response, userById(target.id));
+    }
+
+    const phoneUsed = allUsers().some(u => u.active && u.phone === phone);
+    const phonelessMatches = activeMatched.filter(u => !u.phone && !u.password_hash && u.role !== 'owner' && canManageAccount(inviter, u));
+    if (!phoneUsed && exactPhoneMatches.length === 0 && phonelessMatches.length === 1) {
+      const target = phonelessMatches[0];
+      const samePhoneReq = await database.one("SELECT id FROM join_requests WHERE user_id=? AND phone=? AND status='pending' FOR UPDATE", target.id, phone);
+      if (samePhoneReq) {
+        await database.run('UPDATE join_requests SET password_hash=?, invite_id=?, submitted_name=?, created_at=now() WHERE id=?', passwordHash, invite.id, name, samePhoneReq.id);
+      } else {
+        const pendingCount = (await database.one("SELECT COUNT(*) AS n FROM join_requests WHERE user_id=? AND status='pending'", target.id)).n;
+        if (Number(pendingCount) >= 5) return await denyJoin(invite);
+        await database.run("INSERT INTO join_requests(id,invite_id,user_id,submitted_name,phone,password_hash,status,created_at) VALUES (?,?,?,?,?,?,'pending',now())", crypto.randomBytes(16).toString('hex'), invite.id, target.id, name, phone, passwordHash);
+      }
+      await audit(target.id, 'account.join_request', target.id);
+      await bumpRevision();
+      await goals.emit(target.id, 'org.changed', null, null, { action: 'account.join_request' });
+      await database.loadCommon();
+      await goals.prepareModel();
+      failures.delete(phoneRateKey);
+      afterCommit();
+      return send(response, 200, { ok: true, pendingApproval: true });
+    }
+
+    return await denyJoin(invite);
+  }
   if (pathname === '/api/demo/personas' && method === 'GET') {
     requireCondition(DEMO, '接口不存在。', 404);
     const personas = JSON.parse(readMeta('demoPersonas') || '[]').map(persona => ({
@@ -545,15 +679,28 @@ async function api(request, response, pathname) {
       limit: params.get('limit') || 30,
       goalId: params.get('goal') || null,
       subtree: params.get('subtree') === '1',
-      filter: ['all', 'mine', 'team', 'help', 'new'].includes(params.get('filter')) ? params.get('filter') : 'all',
-      personId: params.get('person') ? Number(params.get('person')) : null
+      filter: ['all', 'focus', 'mine', 'team', 'help', 'new'].includes(params.get('filter')) ? params.get('filter') : 'all',
+      personId: params.get('person') ? Number(params.get('person')) : null,
+      month: params.get('month'),
+      eventSeq: params.get('event')
     }));
   }
+  const mentionCandidatesMatch = pathname.match(/^\/api\/goals\/([A-Za-z0-9-]{1,80})\/mention-candidates$/);
+  if (mentionCandidatesMatch && method === 'GET') return send(response,200,{items:goals.mentionCandidates(user,mentionCandidatesMatch[1],query(request).get('q') || '')});
+  if (pathname === '/api/notifications' && method === 'GET') {
+    const params=query(request);
+    return send(response,200,await goals.notificationsFor(user,{before:params.get('before'),limit:params.get('limit') || 20,filter:params.get('filter') || 'all'}));
+  }
+  const notificationReadMatch=pathname.match(/^\/api\/notifications\/(\d+)\/read$/);
+  if(notificationReadMatch && method==='POST')return mutate(body=>goals.readNotification(user,notificationReadMatch[1],body));
+  const reactionMatch=pathname.match(/^\/api\/events\/(\d+)\/reaction$/);
+  if(reactionMatch && method==='POST')return mutate(body=>goals.setReaction(user,reactionMatch[1],body));
   if (pathname === '/api/archived' && method === 'GET') return send(response, 200, {
     items: await goals.archivedList(user)
   });
   if (pathname === '/api/checkins' && method === 'GET') return send(response, 200, await goals.myCheckins(user, {
-    before: query(request).get('before')
+    before: query(request).get('before'),
+    month: query(request).get('month')
   }));
   if (pathname === '/api/me/seen' && method === 'POST') {
     const body = await readBody(request);
@@ -566,7 +713,7 @@ async function api(request, response, pathname) {
   const goalMatch = pathname.match(/^\/api\/goals\/([A-Za-z0-9-]{1,80})(?:\/(split|join|done|archive|restore|checkins))?$/);
   if (goalMatch) {
     const [, id, action] = goalMatch;
-    if (!action && method === 'GET') return send(response, 200, await goals.goalDetail(user, id));
+    if (!action && method === 'GET') return send(response, 200, await goals.goalDetail(user, id, { month: query(request).get('month') }));
     if (!action && method === 'PATCH') return mutate(async body => await goals.updateGoal(user, id, body));
     if (action && method === 'POST') {
       const handlers = {
@@ -582,6 +729,17 @@ async function api(request, response, pathname) {
   }
   const voidMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/void$/);
   if (voidMatch && method === 'POST') return mutate(async body => await goals.voidCheckin(user, voidMatch[1], body));
+  const rewriteMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/rewrite$/);
+  if (rewriteMatch && method === 'POST') return mutate(async body => await goals.rewriteCheckin(user, rewriteMatch[1], body));
+  const recognizeMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/recognize$/);
+  if (recognizeMatch && method === 'POST') return mutate(async body => await goals.recognizeCheckin(user, recognizeMatch[1], body));
+  const reviewMatch = pathname.match(/^\/api\/reviews\/(\d+)$/);
+  if (reviewMatch && method === 'GET') return send(response, 200, await goals.periodSnapshot(user, Number(reviewMatch[1]), { month: query(request).get('month') }));
+  if (reviewMatch && method === 'PUT') return mutate(async body => {
+    const result = await goals.savePeriodReview(user, Number(reviewMatch[1]), body);
+    await audit(user.id, 'review.save', `${reviewMatch[1]}:${result.period}`);
+    return result;
+  });
   const cheerMatch = pathname.match(/^\/api\/events\/(\d+)\/cheer$/);
   if (cheerMatch && method === 'POST') {
     await readBody(request);
@@ -614,6 +772,11 @@ async function api(request, response, pathname) {
       directoryInitialization: JSON.parse(readMeta('directoryInitialization') || 'null')
     });
   }
+  const openGoalsMatch = pathname.match(/^\/api\/admin\/users\/(\d+)\/open-goals$/);
+  if (openGoalsMatch && method === 'GET') {
+    requireOwner(user);
+    return send(response, 200, await goals.openGoalsForUser(user, Number(openGoalsMatch[1])));
+  }
   const handoverMatch = pathname.match(/^\/api\/admin\/users\/(\d+)\/handover$/);
   if (handoverMatch && method === 'POST') {
     requireOwner(user);
@@ -639,7 +802,10 @@ async function api(request, response, pathname) {
     return mutate(async body => {
       const name = requiredText(body.name, '部门名称', 40),
         parent = body.parentId ? Number(body.parentId) : null;
-      if (parent) requireCondition(allDepartments().some(department => department.id === parent && department.parent_id === null), '二级部门只能归属到一级部门。');
+      if (parent) {
+        requireCondition(allDepartments().some(department => department.id === parent), '请选择有效的上级部门。');
+        requireCondition(deptChain(parent).length < MAX_DEPT_DEPTH, `组织架构最多支持 ${MAX_DEPT_DEPTH} 级部门。`);
+      }
       requireCondition(!allDepartments().some(department => department.parent_id === parent && department.name === name), '同一层级已存在同名部门。');
       if (body.managerId) requireCondition(userById(body.managerId)?.active, '请选择有效负责人。');
       const id = Number((await database.run('INSERT INTO departments(name,parent_id,manager_id) VALUES (?,?,?)', name, parent, body.managerId ? Number(body.managerId) : null)).id);
@@ -661,15 +827,18 @@ async function api(request, response, pathname) {
       requireCondition(department, '部门不存在。', 404);
       requireCondition(Number(body.version)===department.version,'部门已被其他人修改，请重新载入。',409);
       if (method === 'DELETE') {
-        requireCondition(!allDepartments().some(item => item.parent_id === id), '请先移动或删除该部门下的二级部门。', 409);
+        requireCondition(!allDepartments().some(item => item.parent_id === id), '请先移动或删除该部门下的下级部门。', 409);
         requireCondition(!(await database.many('SELECT org_ids FROM goals')).some(row => JSON.parse(row.org_ids || '[]').includes(id)), '还有目标归属在这个组织下（含已归档目标），请先调整这些目标的归属组织。', 409);
         requireCondition(!allUsers().some(member => member.active && member.department_id === id), '请先调整该部门的成员归属，再删除部门。', 409);
         await database.run('UPDATE departments SET deleted=1,manager_id=NULL,version=version+1 WHERE id=?', id);
       } else {
         const name = requiredText(body.name, '部门名称', 40),
           parent = body.parentId ? Number(body.parentId) : null;
-        if (parent) requireCondition(parent !== id && allDepartments().some(item => item.id === parent && item.parent_id === null), '请选择有效的一级上级部门。');
-        if (parent) requireCondition(!allDepartments().some(item => item.parent_id === id), '拥有二级部门的一级部门不能降为二级。');
+        if (parent) {
+          requireCondition(parent !== id && allDepartments().some(item => item.id === parent), '请选择有效的上级部门。');
+          requireCondition(!deptChain(parent).some(item => item.id === id), '不能把部门移到自己或它的下级部门下面。');
+          requireCondition(deptChain(parent).length + deptSubtreeHeight(id) <= MAX_DEPT_DEPTH, `调整后组织架构将超过 ${MAX_DEPT_DEPTH} 级部门上限。`);
+        }
         requireCondition(!allDepartments().some(item => item.id !== id && item.name === name && item.parent_id === parent), '同一层级已存在同名部门。');
         if (body.managerId) requireCondition(userById(body.managerId)?.active, '请选择有效负责人。');
         await database.run('UPDATE departments SET name=?,parent_id=?,manager_id=?,version=version+1 WHERE id=?', name, parent, body.managerId ? Number(body.managerId) : null, id);
@@ -716,7 +885,7 @@ async function api(request, response, pathname) {
       requireCondition(['owner','system_admin','member'].includes(role),'请选择有效角色。');
       requireCondition(role==='member' && (!existing || existing.role==='member') || can(user,'roles.assign'),'只有公司负责人可以任命管理角色。',403);
       const active = body.active !== undefined ? body.active !== false : existing ? Boolean(existing.active) : true;
-      const title = body.title !== undefined ? textValue(body.title, 20) : existing?.title || '';
+      const title = body.title !== undefined ? textValue(body.title, 40) : existing?.title || '';
       const managerId = body.managerId !== undefined ? validManager(id, body.managerId) : existing?.manager_id ?? null;
       if (phone) requireCondition(!allUsers().some(member => member.id !== id && member.active && member.phone === phone), '该手机号已被其他在职成员使用。', 409);
       requireCondition(!existing || existing.role !== 'owner' || role === 'owner' && active || allUsers().some(member => member.id !== id && member.role === 'owner' && member.active), '至少需要保留一位公司负责人。');
@@ -792,12 +961,15 @@ const handle = async (request, response) => {
       if (write) {
         if (request.method !== 'GET' && !(request.headers['content-type'] || '').startsWith('application/json')) throw new RequestError(415, '请求需要使用 JSON 格式。');
         const body = request.method === 'GET' ? {} : await readBody(request);
-        if (/^\/api\/(users|departments|settings|setup|admin|account|chuanglang)/.test(pathname)) lock = 'organization';else {
+        if (/^\/api\/(users|departments|settings|setup|admin|account|chuanglang)/.test(pathname) || request.method === 'PATCH' && /^\/api\/goals\/[^/]+$/.test(pathname) && (body.parentId !== undefined || body.scope !== undefined)) lock = 'organization';else {
           let target = pathname.match(/^\/api\/goals\/([^/]+)/)?.[1] || body.parentId;
-          const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/void/);
+          const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/(?:void|rewrite|recognize)/);
           if (checkin) target = (await database.one('SELECT goal_id FROM checkins WHERE id=?', checkin[1]))?.goal_id;
-          const event = pathname.match(/^\/api\/events\/(\d+)\/cheer/);
-          if (event) target = (await database.one('SELECT goal_id FROM events WHERE seq=?', Number(event[1])))?.goal_id;
+          const event = pathname.match(/^\/api\/events\/(\d+)\/(?:cheer|reaction)/);
+          if (event) {
+            requireCondition(Number.isSafeInteger(Number(event[1])) && Number(event[1])>0,'动态编号无效。');
+            target = (await database.one('SELECT goal_id FROM events WHERE seq=?', Number(event[1])))?.goal_id;
+          }
           if (target) {
             const row = await database.one('WITH RECURSIVE path AS (SELECT id,parent_id FROM goals WHERE id=? UNION ALL SELECT g.id,g.parent_id FROM goals g JOIN path p ON g.id=p.parent_id) SELECT id FROM path WHERE parent_id IS NULL', target);
             lock = 'tree:' + (row?.id || target);
@@ -817,6 +989,11 @@ const handle = async (request, response) => {
       if(response.downloadBackup) {
         response.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename=\"goal-backup.dump\"; filename*=UTF-8''"+encodeURIComponent('目标工作台备份.dump'),'Cache-Control':'no-store'});
         await require('node:stream/promises').pipeline(require('node:stream').Readable.from(require('./db/backup.cjs').readBackup(database,response.downloadBackup)),response);
+        return;
+      }
+      if (response.downloadFile) {
+        response.writeHead(200, {'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(response.downloadFile.name),'Cache-Control':'no-store'});
+        await require('node:stream/promises').pipeline(fs.createReadStream(response.downloadFile.file),response);
         return;
       }
       if (response.pending) {
@@ -873,7 +1050,7 @@ const handle = async (request, response) => {
 let simulator = null;
 if (DEMO_LIVE) simulator = require('./lib/demo.cjs').startSimulator({ db: database, goals, transaction, userById, today });
 async function close() {
-  simulator?.stop(); clearInterval(heartbeat); clearTimeout(presenceTimer);
+  simulator?.stop(); clearInterval(heartbeat); clearTimeout(presenceTimer); clearTimeout(seqTimer);
   for (const stream of streams) stream.response.end();
   await stopListening(); await database.close();
 }

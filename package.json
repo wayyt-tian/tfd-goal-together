@@ -16,7 +16,7 @@
     "build": "vite build",
     "dev": "vite",
     "db:setup": "node scripts/setup-db.cjs",
-    "test:browser": "node tests/browser/workflows.cjs && node tests/browser/formal.cjs",
+    "test:browser": "node tests/browser/workflows.cjs && node tests/browser/formal.cjs && node tests/browser/month-filter.cjs && node tests/browser/mentions.cjs && node tests/browser/comment-withdraw.cjs && node tests/browser/realtime-pages.cjs && node tests/browser/help-focus.cjs && node tests/browser/workbench-upgrade.cjs && node tests/browser/review-live.cjs && node tests/browser/goal-move.cjs && node tests/browser/directory-sync-join.cjs && node tests/browser/identity.cjs",
     "dev:server": "node scripts/start-demo.cjs --port=4181",
     "account:recover": "node scripts/recover-account.cjs",
     "db:restore": "node scripts/restore-backup.cjs"

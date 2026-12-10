@@ -28,7 +28,7 @@ export function points(deviation) {
   return v === 0 ? '和时间同步' : deviation > 0 ? `领先 ${v} 个点` : `慢了 ${v} 个点`;
 }
 
-// ---------- 状态 ----------
+// ---------- 状态与战略语义标签 ----------
 export const STATUS = {
   ok: {
     label: '顺利',
@@ -68,12 +68,50 @@ export function statusChip(stat, {
   const s = STATUS[stat.status] || STATUS.neutral;
   return <Ui as="span" className={`chip tone-${s.tone}${small ? ' sm' : ''}`}>{icon(s.icon)}{s.label}</Ui>;
 }
+export function challengeChip(goal, {
+  small = true,
+  showCommitted = false
+} = {}) {
+  if (!goal) return '';
+  if (goal.challengeLevel === 'stretch') {
+    return <Ui as="span" className={`chip tone-stretch${small ? ' sm' : ''}`} title={"挑战突破目标：鼓励高难度冲刺，完成 70% 以上即视为高质量突破"}>{icon('zap')}{"挑战突破"}</Ui>;
+  }
+  if (showCommitted) {
+    return <Ui as="span" className={`chip tone-info${small ? ' sm' : ''}`} title={"底线承诺目标：需要稳健按期交付的核心承诺"}>{icon('flag')}{"底线承诺"}</Ui>;
+  }
+  return '';
+}
+export function alignModeChip(goal, parent = null, {
+  small = true
+} = {}) {
+  if (!goal || goal.kind === 'action') return '';
+  const isDriver = goal.alignMode === 'driver' || parent && parent.kind === 'measure' && goal.unit !== parent.unit;
+  if (!isDriver) return '';
+  return <Ui as="span" className={`chip tone-new${small ? ' sm' : ''}`} title={"支撑上级达成的过程指标：单独看完成率，数字不累加进上级总额"}>{icon('compass')}{"支撑指标"}</Ui>;
+}
+export function confidenceChip(stat, {
+  small = true
+} = {}) {
+  if (!stat || stat.status === 'done' || !stat.confidence) return '';
+  if (stat.confidence === 'high') {
+    const calibrated = stat.systemStatus && ['watch', 'risk'].includes(stat.systemStatus);
+    return <Ui as="span" className={`chip tone-ok${small ? ' sm' : ''}`} title={calibrated ? '系统线性时间进度偏慢，但负责人近期确认蓄水与节奏有把握' : '负责人确认当前节奏有把握'}>{icon('smile')}{calibrated ? '蓄水有把握' : '有把握'}</Ui>;
+  }
+  if (stat.confidence === 'medium') {
+    return <Ui as="span" className={`chip tone-watch${small ? ' sm' : ''}`}>{icon('meh')}{"需盯紧"}</Ui>;
+  }
+  if (stat.confidence === 'low') {
+    return <Ui as="span" className={`chip tone-help${small ? ' sm' : ''}`}>{icon('life-buoy')}{"遇阻碍"}</Ui>;
+  }
+  return '';
+}
 export function flags(stat, {
   compact = false
 } = {}) {
   if (!stat) return '';
   const out = [];
-  if (stat.signal === 'help' && stat.status !== 'done') out.push(<Ui as="span" className={`chip tone-help${compact ? ' sm' : ''}`}>{icon('life-buoy')}{"需要支持"}</Ui>);
+  if ((stat.signal === 'help' || stat.blocked) && stat.status !== 'done') out.push(<Ui as="span" className={`chip tone-help${compact ? ' sm' : ''}`}>{icon('life-buoy')}{stat.blocker ? '遇阻碍 · 需要支持' : '需要支持'}</Ui>);
+  else if (stat.confidence === 'high' && stat.systemStatus && ['watch', 'risk'].includes(stat.systemStatus) && stat.status === 'ok') out.push(confidenceChip(stat, { small: compact }));
   if (stat.stale) out.push(<Ui as="span" className={`chip tone-quiet${compact ? ' sm' : ''}`}>{icon('clock')}{stat.ownLast ? daysSince(stat.ownLast) + ' 天没更新' : '还没记过进展'}</Ui>);
   return joinNodes(out, '');
 }
@@ -90,6 +128,7 @@ export function leafSummary(stat) {
   if (l.risk) parts.push(<Ui as="b" className={"t-risk"}>{l.risk}{" 落后"}</Ui>);
   if (l.watch) parts.push(<Ui as="b" className={"t-watch"}>{l.watch}{" 稍慢"}</Ui>);
   if (l.help) parts.push(<Ui as="b" className={"t-help"}>{l.help}{" 需要支持"}</Ui>);
+  if (stat.driverCount) parts.push(`含 ${stat.driverCount} 项支撑`);
   return joinNodes(parts, ' · ');
 }
 export function kindLabel(goal) {

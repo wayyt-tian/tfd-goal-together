@@ -6,7 +6,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
-const excluded = relative => relative !== '.env.example' && /^(?:\.git|node_modules|\.data|test-results|playwright-report)(?:\/|$)|^web\/dist(?:\/|$)|^\.env(?:\..*)?$|^\.impeccable\/(?:hook\.cache|config\.local)\.json$/.test(relative);
+// Finder 生成的元数据不属于交付内容，也不应阻止已忽略文件的源码发布。
+const excluded = relative => /(^|\/)\.DS_Store$/.test(relative) || relative !== '.env.example' && /^(?:\.git|node_modules|\.data|test-results|playwright-report)(?:\/|$)|^web\/dist(?:\/|$)|^\.env(?:\..*)?$|^\.impeccable\/(?:hook\.cache|config\.local)\.json$/.test(relative);
 const target = path.join(root, 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(target, 'utf8'));
 const files = [];
