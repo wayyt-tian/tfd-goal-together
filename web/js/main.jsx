@@ -144,7 +144,7 @@ function roleLabel() {
 }
 function shellHtml() {
   const me = person(store.me.id);
-  return <>{"\n  "}<Ui as="header" className={"topbar"}><Ui as="div" className={"topbar-inner"}>{"\n    "}<Ui as="a" className={"brand"} href={"#/"} aria-label={"锅气家族 · 回到我的"}><Ui as="img" src={"/assets/brand/guoqi-logo-sm.webp"} alt={"锅气家族"} width={"126"} height={"32"} /><Ui as="span" className={"brand-sub"}>{"目标共创台"}</Ui></Ui>{"\n    "}<Ui as="nav" className={"nav"} aria-label={"主导航"} data-nav={""} />{"\n    "}<Ui as="div" className={"top-tools"}>{"\n      "}<Ui as="a" className={"live"} href={"#/pulse"} data-live={""} title={"新进展会自动出现，不用刷新"} />{"\n      "}{!store.demo ? <Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"open-chuanglang"} title={"进入创浪岛销售与营销协同工作台"}>{icon('waves')}<Ui as="span">{"创浪岛"}</Ui></Ui> : null}<Ui as="button" type={"button"} className={"btn primary sm new-btn"} data-act={"new-goal"}>{icon('plus')}<Ui as="span">{"新建"}</Ui></Ui>{"\n      "}<Ui as="details" className={"menu me-menu"} data-keep={""}>{"\n        "}<Ui as="summary" aria-label={"我的账号"}>{avatar(store.me.id, 'md')}</Ui>{"\n        "}<Ui as="div" className={"menu-pop"}>{"\n          "}<Ui as="div" className={"menu-head"}>{avatar(store.me.id, 'lg')}<Ui as="div"><Ui as="b">{esc(me.name)}</Ui><Ui as="small">{esc(me.title || me.dept)}{" · "}{roleLabel()}</Ui></Ui></Ui>{"\n          "}<Ui as="a" href={`#/p/${store.me.id}`}>{icon('user-round')}{"我的主页"}</Ui>{"\n          "}<Ui as="a" href={"#/account"}>{icon('lock')}{"账户设置"}</Ui><Ui as="a" href={"#/me/records"}>{icon('history')}{"我记过的进展"}</Ui>{"\n          "}{canManageSettings() ? <Ui as="a" href={"#/admin"}>{icon('settings')}{"设置与成员"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"help"}>{icon('lightbulb')}{"怎么用"}</Ui>{"\n          "}{store.availableModes?.length>1 ? <Ui as="button" type={"button"} data-act={"switch-mode"}>{icon('refresh-cw')}{store.demo?'切换到正式使用':'体验演示'}</Ui>:null}{store.demo ? <Ui as="button" type={"button"} data-act={"switch-persona"}>{icon('refresh-cw')}{"换一个演示身份"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"logout"}>{icon('log-out')}{"退出登录"}</Ui>{"\n        "}</Ui>{"\n      "}</Ui>{"\n    "}</Ui>{"\n  "}</Ui></Ui>{"\n  "}{store.demo ? <Ui as="div" className={"demo-ribbon"}>{icon('sparkles')}{"演示模式：人物和数字都是虚构的"}{store.demoLive ? '，系统会模拟同事实时更新' : ''}{" "}<Ui as="button" type={"button"} className={"link"} data-act={"switch-persona"}>{"换个身份看看"}</Ui></Ui> : ''}{"\n  "}<Ui as="main" id={"main"} tabIndex={"-1"} />{"\n  "}<Ui as="nav" className={"tabbar"} aria-label={"底部导航"} data-tabbar={""} />{"\n  "}<Ui as="button" type={"button"} className={"fab"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}</Ui></>;
+  return <>{"\n  "}<Ui as="header" className={"topbar"}><Ui as="div" className={"topbar-inner"}>{"\n    "}<Ui as="a" className={"brand"} href={"#/"} aria-label={"锅气家族 · 回到我的"}><Ui as="img" src={"/assets/brand/guoqi-logo-sm.webp"} alt={"锅气家族"} width={"126"} height={"32"} /><Ui as="span" className={"brand-sub"}>{"目标共创台"}</Ui></Ui>{"\n    "}<Ui as="nav" className={"nav"} aria-label={"主导航"} data-nav={""} />{"\n    "}<Ui as="div" className={"top-tools"}>{"\n      "}<Ui as="a" className={"live"} href={"#/pulse"} data-live={""} title={"新进展会自动出现，不用刷新"} />{"\n      "}{!store.demo ? <Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"open-chuanglang"} aria-label={"进入创浪岛"} title={"进入创浪岛销售与营销协同工作台"}>{icon('waves')}<Ui as="span">{"创浪岛"}</Ui></Ui> : null}<Ui as="button" type={"button"} className={"btn primary sm new-btn"} data-act={"new-goal"}>{icon('plus')}<Ui as="span">{"新建"}</Ui></Ui>{"\n      "}<Ui as="details" className={"menu me-menu"} data-keep={""}>{"\n        "}<Ui as="summary" aria-label={"我的账号"}>{avatar(store.me.id, 'md')}</Ui>{"\n        "}<Ui as="div" className={"menu-pop"}>{"\n          "}<Ui as="div" className={"menu-head"}>{avatar(store.me.id, 'lg')}<Ui as="div"><Ui as="b">{esc(me.name)}</Ui><Ui as="small">{esc(me.title || me.dept)}{" · "}{roleLabel()}</Ui></Ui></Ui>{"\n          "}<Ui as="a" href={`#/p/${store.me.id}`}>{icon('user-round')}{"我的主页"}</Ui>{"\n          "}<Ui as="a" href={"#/account"}>{icon('lock')}{"账户设置"}</Ui><Ui as="a" href={"#/me/records"}>{icon('history')}{"我记过的进展"}</Ui>{"\n          "}{canManageSettings() ? <Ui as="a" href={"#/admin"}>{icon('settings')}{"设置与成员"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"help"}>{icon('lightbulb')}{"怎么用"}</Ui>{"\n          "}{store.availableModes?.length>1 ? <Ui as="button" type={"button"} data-act={"switch-mode"}>{icon('refresh-cw')}{store.demo?'切换到正式使用':'体验演示'}</Ui>:null}{store.demo ? <Ui as="button" type={"button"} data-act={"switch-persona"}>{icon('refresh-cw')}{"换一个演示身份"}</Ui> : ''}{"\n          "}<Ui as="button" type={"button"} data-act={"logout"}>{icon('log-out')}{"退出登录"}</Ui>{"\n        "}</Ui>{"\n      "}</Ui>{"\n    "}</Ui>{"\n  "}</Ui></Ui>{"\n  "}{store.demo ? <Ui as="div" className={"demo-ribbon"}>{icon('sparkles')}{"演示模式：人物和数字都是虚构的"}{store.demoLive ? '，系统会模拟同事实时更新' : ''}{" "}<Ui as="button" type={"button"} className={"link"} data-act={"switch-persona"}>{"换个身份看看"}</Ui></Ui> : ''}{"\n  "}<Ui as="main" id={"main"} tabIndex={"-1"} />{"\n  "}<Ui as="nav" className={"tabbar"} aria-label={"底部导航"} data-tabbar={""} />{"\n  "}<Ui as="button" type={"button"} className={"fab"} data-act={"new-goal"} aria-label={"新建目标"}>{icon('plus')}</Ui></>;
 }
 function navHtml(mobile) {
   return [joinNodes(NAV().map(([name, href, ic, label]) => {
@@ -174,6 +174,7 @@ function paint(fresh) {
   paintChrome();
   const view = VIEWS[current.name];
   const main = $('#main');
+  if (!view || !main) return;
   const html = view.render(current.params, ctx);
   if (fresh) {
     renderInto(main, html);
@@ -289,9 +290,9 @@ const ACTIONS = {
   'open-chuanglang': async () => {
     try {
       const res = await get('/api/chuanglang/jump');
-      window.open(res.url || 'https://gtm.toufang.cloud', '_blank', 'noopener');
+      window.open(res.url || 'https://gtm.tywldx.ltd', '_blank', 'noopener');
     } catch {
-      window.open('https://gtm.toufang.cloud', '_blank', 'noopener');
+      window.open('https://gtm.tywldx.ltd', '_blank', 'noopener');
     }
   },
   help: () => openHelp(),
@@ -377,19 +378,28 @@ addEventListener('hashchange', () => {
   if (shellReady) route();
 });
 setInterval(() => {
-  if (shellReady && document.visibilityState === 'visible') schedulePaint();
+  if (shellReady && document.visibilityState === 'visible') {schedulePaint();sync();}
 }, 30000); // 让“几分钟前”保持新鲜
 
+function resumeSignIn() {
+  const value = new URLSearchParams(location.search).get('signin_return');
+  if(!value)return false;
+  const target = new URL(value,location.origin);
+  const base = location.pathname.match(/^\/(formal|demo)/)?.[0] || '';
+  if(target.origin !== location.origin || target.pathname !== base+'/api/chuanglang/authorize')return false;
+  location.replace(target.href);return true;
+}
 async function boot() {
   try {
     const session = await get('/api/session');
-    if (session.authenticated && !location.hash.startsWith('#/activate')) return startApp(session.data, session.csrf);
+    if (session.authenticated && !location.hash.startsWith('#/activate')) {if(resumeSignIn())return;return startApp(session.data, session.csrf);}
     renderAuth(app, session, ({
       data,
       csrf
-    }) => startApp(data, csrf));
+    }) => {if(!resumeSignIn())startApp(data, csrf);});
   } catch (error) {
     renderInto(app, <Ui as="div" className={"boot error"}><Ui as="img" src={"/assets/brand/ip-think.webp"} alt={""} width={"140"} /><Ui as="p">{esc(error.message || '暂时打不开，请稍后刷新。')}</Ui><Ui as="button" className={"btn primary"} type={"button"} data-act={"reload"}>{"刷新"}</Ui></Ui>);
   }
 }
+addEventListener('focus',()=>{if(shellReady)sync();});
 boot();

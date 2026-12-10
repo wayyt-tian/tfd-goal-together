@@ -1,3 +1,4 @@
+import {setPageQuery} from "../page-state.js";
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 目标地图：最上层只放公司北极星，点进去逐层下探。
 import { store, isAdmin, person } from "../store.js";
@@ -21,6 +22,7 @@ function careList() {
 }
 export default {
   title: () => '目标地图',
+  enter(params){state.allPersonal=params.query?.personal==='all';},
   render() {
     const roots = [...store.goals.values()].filter(g => !g.parentId && g.scope === 'company').sort((a, b) => a.sort - b.sort || a.createdAt.localeCompare(b.createdAt));
     const personal = [...store.goals.values()].filter(g => g.scope === 'personal' && !g.parentId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -48,6 +50,7 @@ export default {
   actions: {
     'toggle-personal': (el, e, ctx) => {
       state.allPersonal = !state.allPersonal;
+      setPageQuery({personal:state.allPersonal?'all':null});
       ctx.refresh();
     }
   }

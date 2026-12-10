@@ -19,7 +19,7 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
     await run('PostgreSQL 初始化、事务与恢复', [
       ['重复初始化幂等，索引与数值类型正确', async () => {
         await db.migrate(); await db.migrate();
-        assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n, 2);
+        assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n, 3);
         const column = await db.one("SELECT data_type FROM information_schema.columns WHERE table_schema=? AND table_name='goals' AND column_name='target'", db.schema);
         assert.equal(column.data_type, 'numeric');
         assert.ok((await db.many('SELECT indexname FROM pg_indexes WHERE schemaname=?', db.schema)).length > 15);
@@ -52,15 +52,25 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
       ['备份是 PostgreSQL 格式，可实际恢复数据和游标', async () => {
         await db.scope(async () => { await db.writeMeta('restore_probe', '虚构恢复数据'); }, { write:true });
         backup = await backupDatabase(db, 'test-restore');
-        assert.equal(fs.readFileSync(backup).subarray(0,5).toString(), 'PGDMP');
+        const parts=[];for await(const part of require('../src/db/backup.cjs').readBackup(db,backup))parts.push(part);
+        const archive=Buffer.concat(parts);assert.equal(archive.subarray(0,5).toString(),'PGDMP');
         await db.query('DROP SCHEMA ' + identifier(db.schema) + ' CASCADE');
         const child = postgresTool(db, 'pg_restore', ['--dbname=' + decodeURIComponent(new URL(db.url).pathname.slice(1)), '--no-owner', '--no-acl', '--exit-on-error', '--single-transaction']);
         let stderr=''; child.stderr.on('data', chunk => { stderr += chunk; });
         const done = new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',code=>code===0?resolve():reject(new Error('测试恢复失败：'+stderr)));});
         child.stdout.resume();
-        await Promise.all([pipeline(fs.createReadStream(backup), child.stdin), done]);
+        await Promise.all([pipeline(require('node:stream').Readable.from([archive]), child.stdin), done]);
         assert.equal((await db.one("SELECT value FROM metadata WHERE key='restore_probe'")).value, '虚构恢复数据');
         assert.equal((await db.one('SELECT value FROM event_clock')).value, 2);
+      }],
+      ['下载期间清理归档不会截断流，过期编号返回不存在', async () => {
+        const reference=await backupDatabase(db,'concurrent-download');
+        const stream=require('../src/db/backup.cjs').readBackup(db,reference);
+        const first=await stream.next();assert.equal(first.done,false);
+        await db.run('DELETE FROM operational_backup_sets WHERE id=?',reference.slice(9));
+        let bytes=first.value.length;for await(const part of stream)bytes+=part.length;
+        assert.ok(bytes>0);
+        await assert.rejects(require('../src/db/backup.cjs').backupInfo(db,reference),error=>error.status===404);
       }],
       ['不同测试隔离空间互不可见', async () => {
         const other = await temporarySchema('test'); const second=createDatabase(other);

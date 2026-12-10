@@ -1,3 +1,4 @@
+import {setPageQuery} from "../page-state.js";
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 动态：整个组织的“呼吸”。新进展会从顶部滑进来，点赞和回复都在原地完成。
 import { get } from "../api.js";
@@ -47,7 +48,7 @@ export default {
   title: () => '动态',
   enter(params, ctx) {
     const wanted = params.query?.filter;
-    if (wanted && FILTERS().some(([k]) => k === wanted)) s.filter = wanted;
+    s.filter=FILTERS().some(([k])=>k===wanted)?wanted:'all';
     s.loaded = s.items.length > 0 && !wanted;
     load(ctx);
   },
@@ -71,6 +72,7 @@ export default {
   actions: {
     'pulse-filter': (el, e, ctx) => {
       s.filter = el.dataset.filter;
+      setPageQuery({filter:s.filter});
       s.loaded = false;
       s.items = [];
       s.next = null;

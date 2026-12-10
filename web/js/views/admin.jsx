@@ -1,3 +1,4 @@
+import {setPageQuery} from "../page-state.js";
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 设置（仅公司负责人）：成员与汇报关系、组织、规则、已归档、数据。
 import { activationDialog, RolesHelp, DirectoryTools, DepartmentRecovery, DataTools } from "./admin-tools.jsx";
@@ -85,7 +86,7 @@ function openUser(user, ctx) {
   sheet({
     title: user ? `编辑 ${esc(user.name)}` : '添加成员',
     subtitle: !editable?'此账号由公司负责人维护':user?'只改需要改的项，其余保持不变':'手机号作为账号，保存后生成一次性设置密码链接',
-    body: <>{user && hasCapability('goals.handover') && user.openGoals ? <Ui as="div" className={"gap-hint handover-hint"}>{icon('move-right')}<Ui as="span">{user.active ? <>{"TA 正在负责 "}<Ui as="b">{user.openGoals}</Ui>{" 个目标。"}</> : <>{"TA 名下还有 "}<Ui as="b">{user.openGoals}</Ui>{" 个目标没人接手。"}</>}{"交接后由新负责人继续推进，拆解与历史进展保持原样。"}</Ui><Ui as="button" type={"button"} className={`btn ${user.active ? 'soft' : 'primary'} sm`} data-handover={""}>{icon('move-right')}{"交接给…"}</Ui></Ui> : ''}{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"姓名"}</Ui><Ui as="input" name={"name"} maxLength={"30"} value={esc(user?.name || '')} /></Ui><Ui as="label" className={"field slim"}><Ui as="span">{"职位"}</Ui><Ui as="input" name={"title"} maxLength={"20"} value={esc(user?.title || '')} placeholder={"例如 直播运营"} /></Ui></Ui>{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"手机号"}</Ui><Ui as="input" name={"phone"} inputMode={"tel"} maxLength={"20"} value={esc(user?.phone || '')} /></Ui></Ui>{"\n      "}<Ui as="label" className={"field"}><Ui as="span">{"所属部门"}</Ui><Ui as="select" name={"departmentId"}>{deptOptions(user?.departmentId ?? null)}</Ui></Ui>{"\n      "}<Ui as="div" className={"field"}><Ui as="span">{"直属上级"}</Ui><Ui as="div" data-manager={""}>{managerHtml()}</Ui><Ui as="small" className={"muted"}>{"上级可以看到下属的目标与进展；团队页也按这条汇报线生成。"}</Ui></Ui>{"\n      "}<Ui as="label" className="field"><Ui as="span">管理角色</Ui><Ui as="select" name="role" defaultValue={user?.role||'member'} disabled={!hasCapability('roles.assign')}><Ui as="option" value="member">普通成员</Ui><Ui as="option" value="system_admin">系统管理员</Ui><Ui as="option" value="owner">公司负责人</Ui></Ui><Ui as="small" className="muted">业务负责人由部门任命及汇报关系自动产生。管理角色由公司负责人任命。</Ui></Ui>{user&&editable&&user.active?<Ui as="button" type="button" className="btn soft" onClick={async()=>{if(await confirmSheet({title:'生成新的设置密码链接？',text:'旧链接将失效，此账号已登录的设备会退出。',ok:'生成链接'}))await activationDialog(user.id,()=>loadUsers(ctx));}}>生成设置密码链接</Ui>:null}{user&&editable&&!user.active?<Ui as="button" type="button" className="btn soft" data-reactivate="">恢复账号</Ui>:null}{"\n      "}{user && editable && user.id !== store.me.id && user.active ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-deactivate={""}>{icon('log-out')}{"办理离职（停用账号）"}</Ui><Ui as="small" className={"muted"}>{"TA 的目标和记录都会保留，可以随后一键交接给别人；直属下属会自动改为汇报给 TA 的上级。"}</Ui></Ui> : ''}</>,
+    body: <>{user && hasCapability('goals.handover') && user.openGoals ? <Ui as="div" className={"gap-hint handover-hint"}>{icon('move-right')}<Ui as="span">{user.active ? <>{"TA 正在负责 "}<Ui as="b">{user.openGoals}</Ui>{" 个目标。"}</> : <>{"TA 名下还有 "}<Ui as="b">{user.openGoals}</Ui>{" 个目标没人接手。"}</>}{"交接后由新负责人继续推进，拆解与历史进展保持原样。"}</Ui><Ui as="button" type={"button"} className={`btn ${user.active ? 'soft' : 'primary'} sm`} data-handover={""}>{icon('move-right')}{"交接给…"}</Ui></Ui> : ''}{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"姓名"}</Ui><Ui as="input" name={"name"} maxLength={"30"} value={esc(user?.name || '')} /></Ui><Ui as="label" className={"field slim"}><Ui as="span">{"职位"}</Ui><Ui as="input" name={"title"} maxLength={"20"} value={esc(user?.title || '')} placeholder={"例如 直播运营"} /></Ui></Ui>{"\n      "}<Ui as="div" className={"inline-fields"}><Ui as="label" className={"field slim"}><Ui as="span">{"手机号"}</Ui><Ui as="input" name={"phone"} inputMode={"tel"} maxLength={"20"} value={esc(user?.phone || '')} /></Ui></Ui>{"\n      "}<Ui as="label" className={"field"}><Ui as="span">{"所属部门"}</Ui><Ui as="select" name={"departmentId"}>{deptOptions(user?.departmentId ?? null)}</Ui></Ui>{"\n      "}<Ui as="div" className={"field"}><Ui as="span">{"直属上级"}</Ui><Ui as="div" data-manager={""}>{managerHtml()}</Ui><Ui as="small" className={"muted"}>{"上级可以看到下属的目标与进展；团队页也按这条汇报线生成。"}</Ui></Ui>{"\n      "}<Ui as="label" className="field"><Ui as="span">管理角色</Ui><Ui as="select" name="role" defaultValue={user?.role||'member'} disabled={!hasCapability('roles.assign')}><Ui as="option" value="member">普通成员</Ui><Ui as="option" value="system_admin">系统管理员</Ui><Ui as="option" value="owner">公司负责人</Ui></Ui><Ui as="small" className="muted">业务负责人由部门任命及汇报关系自动产生。管理角色由公司负责人任命。</Ui></Ui>{hasCapability('roles.assign')?<><Ui as="label" className="field"><Ui as="span">创浪岛岗位</Ui><Ui as="select" name="workbenchRole" defaultValue={user?.workbenchRole||''}>{[['','按组织自动确定'],['manager','团队主管'],['sales','销售顾问'],['marketing','营销伙伴'],['ops','履约运营']].map(([value,label])=><Ui as="option" key={value} value={value}>{label}</Ui>)}</Ui></Ui><Ui as="label" className="field"><Ui as="span">创浪岛接单状态</Ui><Ui as="select" name="workbenchAvailable" defaultValue={user?.workbenchAvailable===false?'paused':'available'}><Ui as="option" value="available">在岗接单</Ui><Ui as="option" value="paused">暂停接单</Ui></Ui></Ui></>:null}{user&&editable&&user.active?<Ui as="button" type="button" className="btn soft" onClick={async()=>{if(await confirmSheet({title:'生成新的设置密码链接？',text:'旧链接将失效，此账号已登录的设备会退出。',ok:'生成链接'}))await activationDialog(user.id,()=>loadUsers(ctx));}}>生成设置密码链接</Ui>:null}{user&&editable&&!user.active?<Ui as="button" type="button" className="btn soft" data-reactivate="">恢复账号</Ui>:null}{"\n      "}{user && editable && user.id !== store.me.id && user.active ? <Ui as="div" className={"danger-zone"}><Ui as="button" type={"button"} className={"btn ghost danger"} data-deactivate={""}>{icon('log-out')}{"办理离职（停用账号）"}</Ui><Ui as="small" className={"muted"}>{"TA 的目标和记录都会保留，可以随后一键交接给别人；直属下属会自动改为汇报给 TA 的上级。"}</Ui></Ui> : ''}</>,
     footer: <>{user?<Ui as="button" type="button" className="btn ghost" data-reload-user="">载入最新资料</Ui>:null}<Ui as="button" type={"button"} className={"btn ghost"} data-close={""}>{"取消"}</Ui>{editable?<Ui as="button" type={"submit"} className={"btn primary"} data-submit={""}>{icon('check')}{"保存"}</Ui>:null}</>,
     onMount: (dialog, close) => {
       dialog.addEventListener('click', async e => {
@@ -144,7 +145,7 @@ function openUser(user, ctx) {
           phone: value('phone'),
           departmentId: value('departmentId') ? Number(value('departmentId')) : null,
           managerId: state.managerId,
-          role: value('role'), ...(user?{version:user.version}:{})
+          role: value('role'), ...(user?{version:user.version}:{}), ...(hasCapability('roles.assign')?{workbenchRole:value('workbenchRole'),workbenchAvailable:value('workbenchAvailable')==='available'}:{})
         };
         if (!body.name) return fieldError(form, '请填写姓名。');
         busy(button);
@@ -270,6 +271,7 @@ function dataTab() { return <DataTools/>; }
 export default {
   title: () => '设置',
   enter(params, ctx) {
+    s.q=params.query?.q||'';s.dept=params.query?.dept||'';s.limit=Math.min(1000,Math.max(40,Number(params.query?.limit)||40));
     if (params.query?.show === 'inactive') {
       s.dept = 'inactive';
       s.q = '';
@@ -288,15 +290,18 @@ export default {
     'admin-search': (el, e, ctx) => {
       s.q = el.value;
       s.limit = 40;
+      setPageQuery({q:s.q,limit:null},true);
       ctx.refresh();
     },
     'admin-dept': (el, e, ctx) => {
       s.dept = el.value;
       s.limit = 40;
+      setPageQuery({dept:s.dept,show:null,limit:null});
       ctx.refresh();
     },
     'admin-more': (el, e, ctx) => {
       s.limit += 40;
+      setPageQuery({limit:s.limit});
       ctx.refresh();
     },
     'add-user': (el, e, ctx) => openUser(null, ctx),
@@ -304,6 +309,7 @@ export default {
       s.dept = 'inactive';
       s.q = '';
       s.limit = 40;
+      setPageQuery({dept:'inactive',q:null,limit:null});
       ctx.refresh();
     },
     'edit-user': (el, e, ctx) => openUser(s.users.find(u => u.id === Number(el.dataset.id)), ctx),

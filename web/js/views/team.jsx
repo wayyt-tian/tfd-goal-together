@@ -1,3 +1,4 @@
+import {setPageQuery} from "../page-state.js";
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 团队：上级看下属——谁顺利、谁需要支持、谁很久没更新，一眼看清，点进去看个人。
 import { store, person, teamSet, isAdmin, departmentName } from "../store.js";
@@ -46,7 +47,8 @@ function deptLabel(id) {
 export default {
   title: () => '团队',
   enter(params) {
-    if (params.query?.filter && test[params.query.filter]) state.filter = params.query.filter;
+    state.filter=test[params.query?.filter]?params.query.filter:'all';
+    state.q=params.query?.q||'';
   },
   render() {
     const ids = [...teamSet()];
@@ -113,10 +115,12 @@ export default {
   actions: {
     'team-filter': (el, e, ctx) => {
       state.filter = el.dataset.filter;
+      setPageQuery({filter:state.filter});
       ctx.refresh();
     },
     'team-search': (el, e, ctx) => {
       state.q = el.value;
+      setPageQuery({q:state.q},true);
       ctx.refresh();
     },
     'team-more': (el, e, ctx) => {

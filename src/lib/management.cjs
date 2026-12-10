@@ -6,18 +6,22 @@ const crypto=require('node:crypto');
 const {importContacts}=require('./directory.cjs');
 const id=()=>crypto.randomBytes(16).toString('hex');
 function createManagement(c) {
-  const {db,goals,requireCondition:check,can,canManageAccount,hashPassword,verifyPassword,passwordValue,issueToken,audit,orgChanged,backupTo,backupDirectory,base,mode,revision}=c;
+  const {db,goals,requireCondition:check,can,canManageAccount,hashPassword,verifyPassword,passwordValue,issueToken,audit,orgChanged,backupTo,base,mode,revision}=c;
   const started=Date.now();
   const requireCapability=(user,value)=>check(can(user,value),'你没有此项管理权限。',403);
   async function event(user,action,subject) {await audit(user.id,action,subject);await goals.emit(user.id,'org.changed',null,null,{action});}
   async function recordedBackup(user,label) {
     const key=id();
+    await db.query('SAVEPOINT workbench_backup');
     try {
       const file=await backupTo(label);
-      await db.run("INSERT INTO backups(id,actor,filename,label,status,bytes) VALUES (?,?,?,?,'ready',?)",key,user.id,path.basename(file),label,fs.statSync(file).size);
+      await db.run("INSERT INTO backups(id,actor,filename,label,status,bytes) VALUES (?,?,?,?,'ready',?)",key,user.id,file,label,(await require('../db/backup.cjs').backupInfo(db,file)).bytes);
+      await db.query('RELEASE SAVEPOINT workbench_backup');
       await event(user,'backup.create',key);
       return {id:key,status:'ready',file};
     } catch(e) {
+      await db.query('ROLLBACK TO SAVEPOINT workbench_backup');
+      await db.query('RELEASE SAVEPOINT workbench_backup');
       await db.run("INSERT INTO backups(id,actor,label,status,error) VALUES (?,?,?,'failed',?)",key,user.id,label,'备份失败，请检查数据库连接和备份工具。');
       await event(user,'backup.failed',key);
       return {id:key,status:'failed',error:'备份失败，请检查数据库连接和备份工具。'};
@@ -151,10 +155,10 @@ function createManagement(c) {
     if(download && method==='GET') {
       requireCapability(user,'backup.manage');
       const row=await db.one("SELECT * FROM backups WHERE id=? AND status='ready'",download[1]);
-      check(row?.filename && path.basename(row.filename)===row.filename,'备份不存在。',404);
-      const file=path.join(backupDirectory,row.filename);check(fs.existsSync(file),'备份文件已移走，请创建新备份。',404);
+      check(row?.filename?.startsWith('pgbackup:'),'请重新创建数据库归档。',404);
+      await require('../db/backup.cjs').backupInfo(db,row.filename);
       await event(user,'backup.download',row.id);
-      response.downloadFile={file,name:'目标工作台备份.dump'};return true;
+      response.downloadBackup=row.filename;return true;
     }
     return false;
   }

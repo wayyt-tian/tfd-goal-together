@@ -88,7 +88,7 @@ const ROWS = [
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.json.mode, '已写入');
         assert.equal(result.json.reportingLines, 4, '手工设置过上级的人不被覆盖');
-        assert.ok(fs.existsSync(result.json.backup) && /before-contact-import-/.test(result.json.backup));
+        assert.equal((await require('../src/db/backup.cjs').backupInfo(s.database,result.json.backup)).label,'before-contact-import');
         const list = await users();
         const lead = byName(list, '虚构内容负责人'), cut = byName(list, '虚构成片同学'), growth = byName(list, '虚构新部门同学'), alias = byName(list, '虚构双名'), manual = byName(list, '手工成员');
         assert.deepEqual([lead.dept, lead.managerId, lead.title, lead.loginConfigured], ['内容业务', 1, '负责人', false]);

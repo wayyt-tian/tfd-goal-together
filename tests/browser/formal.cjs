@@ -61,6 +61,13 @@ const {workbook}=require('../fixtures/directory.cjs');
    await page.locator('.me-menu summary').click();await page.locator('[data-act=switch-mode]').click();await page.waitForURL('**/demo/');await page.locator('[data-user]').first().click();await page.waitForSelector('.demo-ribbon');
    await page.locator('.me-menu summary').click();await page.locator('[data-act=switch-mode]').click();await page.waitForURL('**/formal/');await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);const goals=(await api(page,'GET','/api/bootstrap')).data.goals;assert.equal(goals.filter(g=>!g.parentId).length,1);
   }],
+  ['直接打开动态筛选并登录，异步页面可恢复且不报错',async()=>{
+   const direct=await pageFor();await direct.goto(s.origin+'/formal/#/pulse?filter=mine');
+   await direct.locator('[name=phone]').fill('13900009301');await direct.locator('[name=password]').fill('虚构浏览器正式密码1234');await direct.locator('[type=submit]').click();
+   await direct.locator('[data-filter=mine].on').waitFor();await direct.reload();await direct.locator('[data-filter=mine].on').waitFor();
+   await direct.locator('[data-filter=help]').click();await direct.locator('[data-filter=help].on').waitFor();await direct.goBack();await direct.locator('[data-filter=mine].on').waitFor();
+   assert.deepEqual(errors,[]);
+  }],
   ['新增管理内容在手机宽度可操作，无脚本错误或横向溢出',async()=>{
    await page.setViewportSize({width:390,height:844});await page.goto(s.origin+'/formal/#/admin/data');await page.getByRole('heading',{name:'运行状态'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(evidence,'owner-data-mobile.png'),fullPage:true});
    await page.goto(s.origin+'/formal/#/account');await page.waitForSelector('.account-password');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(evidence,'account-mobile.png'),fullPage:true});

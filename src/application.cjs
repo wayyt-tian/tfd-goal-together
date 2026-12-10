@@ -28,7 +28,6 @@ const BASE = options.base || '';
 const MODE = DEMO ? 'demo' : 'formal';
 const COOKIE = 'guoqi_' + MODE;
 const dataDirectory = options.dataDirectory || DATA_DIRECTORY;
-const backupDirectory = options.backupDirectory || path.join(dataDirectory, 'backups');
 const TODAY_OVERRIDE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.GUOQI_TODAY || '') ? process.env.GUOQI_TODAY : null;
 const SESSION_MS = 8 * 3600 * 1000;
 const { capabilities, can, canManageAccount } = require('./lib/permissions.cjs');
@@ -43,7 +42,7 @@ if(prior.existing) {
 let upgradeReport;
 const reportFile=path.join(dataDirectory,'migration-report.json');
 await database.migrate({beforeUpgrade: async files => {
-  const file = await backupDatabase(database, 'before-upgrade', backupDirectory);
+  const file = await backupDatabase(database, 'before-upgrade');
   upgradeReport={at:new Date().toISOString(),backup:path.basename(file),migrations:files,legacyCredentialsRetained:true,status:'prepared'};
   fs.writeFileSync(reportFile,JSON.stringify(upgradeReport,null,2),{mode:0o600});
 }});
@@ -95,7 +94,7 @@ async function transaction(callback) {
   await goals.prepareModel();
   return result;
 }
-const backupTo = async label => backupDatabase(database, label, backupDirectory);
+const backupTo = async label => backupDatabase(database, label);
 await database.scope(async () => {
   const savedMode = readMeta('workspaceMode');
   requireCondition(!savedMode || savedMode === MODE, '数据库所属模式不一致，已拒绝启动。');
@@ -155,6 +154,8 @@ function adminUser(user, owned = new Map()) {
     loginConfigured: Boolean(user.phone && user.password_hash),
     version: user.version,
     managedRole: user.role,
+    workbenchRole: user.workbench_role,
+    workbenchAvailable: user.workbench_available,
     openGoals: owned.get(user.id) || 0,
     ...(profile ? {
       directory: {
@@ -393,9 +394,10 @@ const heartbeat = setInterval(async () => {
 const management = require('./lib/management.cjs').createManagement({
   db:database,goals,requireCondition,RequestError,can,canManageAccount,capabilities,
   hashPassword,verifyPassword,passwordValue,issueToken,digest,adminUser,bootstrapFor,
-  audit,orgChanged,backupTo,backupDirectory,base:BASE,mode:MODE,revision,bumpRevision,today
+  audit,orgChanged,backupTo,base:BASE,mode:MODE,revision,bumpRevision,today
 });
 // ---------- 接口 ----------
+const chuanglangIdentity = require('./lib/chuanglang-identity.cjs').createChuanglangIdentity({db:database,check:requireCondition,send,readBody,bootstrapFor,base:BASE,demo:DEMO});
 const failures = new Map();
 function query(request) {
   return new URL(request.url, 'http://localhost').searchParams;
@@ -411,6 +413,7 @@ async function api(request, response, pathname) {
   }
   const session = await getSession(request);
   const user = session ? userById(session.user_id) : null;
+  if(await chuanglangIdentity({request,response,pathname,method,session,user}))return;
   if (pathname === '/api/session' && method === 'GET') {
     return send(response, 200, {
       configured: readMeta('configured') === '1',
@@ -533,29 +536,6 @@ async function api(request, response, pathname) {
   if (pathname === '/api/bootstrap' && method === 'GET') return send(response, 200, {
     data: await bootstrapFor(user)
   });
-  if (pathname === '/api/chuanglang/jump' && method === 'GET') {
-    const origin = (process.env.CHUANGLANG_ORIGIN || 'https://gtm.toufang.cloud').replace(/\/+$/, '');
-    const ssoKey = process.env.CHUANGLANG_SSO_KEY || process.env.CHUANGLANG_SSO_CFG || '';
-    if (ssoKey.length >= 32 && !DEMO) {
-      const nowSec = Math.floor(Date.now() / 1000);
-      const raw = Buffer.from(JSON.stringify({
-        goal_user_id: user.id,
-        phone: user.phone || '',
-        iat: nowSec,
-        exp: nowSec + 90,
-        directory: await bootstrapFor(user)
-      })).toString('base64url');
-      const sig = crypto.createHmac('sha256', ssoKey).update(raw).digest('hex');
-      return send(response, 200, {
-        url: `${origin}/api/sso/callback?ticket=${raw}.${sig}`,
-        sso: true
-      });
-    }
-    return send(response, 200, {
-      url: origin,
-      sso: false
-    });
-  }
   if (pathname === '/api/delta' && method === 'GET') return send(response, 200, await goals.delta(user, query(request).get('since')));
   if (pathname === '/api/stream' && method === 'GET') return openStream(request, response, session);
   if (pathname === '/api/events' && method === 'GET') {
@@ -743,12 +723,21 @@ async function api(request, response, pathname) {
       requireCondition(id !== user.id || active, '不能停用当前登录的账号。');
       requireCondition(body.lastFour===undefined && body.password===undefined,'请通过一次性设置链接配置密码。');
       let savedId = id;
+      if(body.workbenchRole !== undefined || body.workbenchAvailable !== undefined) {
+        requireCondition(can(user,'roles.assign'),'只有公司负责人可以管理创浪岛权限。',403);
+        requireCondition(body.workbenchRole === undefined || ['','manager','sales','marketing','ops'].includes(body.workbenchRole),'请选择有效的创浪岛岗位。');
+        requireCondition(body.workbenchAvailable === undefined || typeof body.workbenchAvailable === 'boolean','接单状态无效。');
+      }
       if (existing) {
         if (existing.active && !active) await deactivate(id);
         await database.run('UPDATE users SET name=?,phone=?,department_id=?,role=?,active=?,title=?,manager_id=?,version=version+1 WHERE id=?', name, phone, departmentId, role, active ? 1 : 0, title, active ? managerId : existing.manager_id, id);
         if (phone !== existing.phone || role !== existing.role || managerId !== existing.manager_id || departmentId !== existing.department_id || active !== Boolean(existing.active)) await database.run('DELETE FROM sessions WHERE user_id=?',id);
       } else {
         savedId = Number((await database.run('INSERT INTO users(name,phone,department_id,role,title,manager_id) VALUES (?,?,?,?,?,?)', name, phone, departmentId, role, title, managerId)).id);
+      }
+      if(body.workbenchRole !== undefined || body.workbenchAvailable !== undefined) {
+        await database.run('UPDATE users SET workbench_role=?,workbench_available=? WHERE id=?',body.workbenchRole ?? existing?.workbench_role ?? '',body.workbenchAvailable ?? existing?.workbench_available ?? true,savedId);
+        if(existing && body.workbenchRole !== undefined && body.workbenchRole !== existing.workbench_role)await database.run('DELETE FROM sessions WHERE user_id=?',savedId);
       }
       await orgChanged(user, {
         action: existing ? 'user.update' : 'user.create',
@@ -798,12 +787,12 @@ const handle = async (request, response) => {
   try {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     if (pathname.startsWith('/api/')) {
-      const write = !['GET', 'HEAD'].includes(request.method) || /^\/api\/admin\/backups\/[a-f0-9]+\/download$/.test(pathname);
+      const write = pathname === '/api/chuanglang/authorize' || !['GET', 'HEAD'].includes(request.method) || /^\/api\/admin\/backups\/[a-f0-9]+\/download$/.test(pathname);
       let lock = null;
       if (write) {
         if (request.method !== 'GET' && !(request.headers['content-type'] || '').startsWith('application/json')) throw new RequestError(415, '请求需要使用 JSON 格式。');
         const body = request.method === 'GET' ? {} : await readBody(request);
-        if (/^\/api\/(users|departments|settings|setup|admin|account)/.test(pathname)) lock = 'organization';else {
+        if (/^\/api\/(users|departments|settings|setup|admin|account|chuanglang)/.test(pathname)) lock = 'organization';else {
           let target = pathname.match(/^\/api\/goals\/([^/]+)/)?.[1] || body.parentId;
           const checkin = pathname.match(/^\/api\/checkins\/([^/]+)\/void/);
           if (checkin) target = (await database.one('SELECT goal_id FROM checkins WHERE id=?', checkin[1]))?.goal_id;
@@ -825,17 +814,9 @@ const handle = async (request, response) => {
         prepare: async () => await goals.prepareModel()
       });
       response.buffered = false;
-      if (response.downloadFile) {
-        const {
-          file,
-          name
-        } = response.downloadFile;
-        response.writeHead(200, {
-          'Content-Type': 'application/octet-stream',
-          'Content-Disposition': `attachment; filename="backup.dump"; filename*=UTF-8''${encodeURIComponent(name)}`,
-          'Cache-Control': 'no-store'
-        });
-        fs.createReadStream(file).pipe(response);
+      if(response.downloadBackup) {
+        response.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename=\"goal-backup.dump\"; filename*=UTF-8''"+encodeURIComponent('目标工作台备份.dump'),'Cache-Control':'no-store'});
+        await require('node:stream/promises').pipeline(require('node:stream').Readable.from(require('./db/backup.cjs').readBackup(database,response.downloadBackup)),response);
         return;
       }
       if (response.pending) {

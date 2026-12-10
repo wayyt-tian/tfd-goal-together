@@ -162,9 +162,10 @@ const {hashPassword}=require('../src/lib/accounts.cjs');
    const token=await issue(imported.id);ok(await call('anon','POST','/api/account/activate',{token,password}));ok(await login('imported','13900009111'));
   }],
   ['备份工具失败会记录状态，业务数据不受影响',async()=>{
-   const dir=path.join(s.dir,'formal/backups'),saved=dir+'-saved';fs.renameSync(dir,saved);fs.writeFileSync(dir,'模拟不可用备份目录');
+   await s.database.query("CREATE FUNCTION reject_backup() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated archive failure'; END $$");
+   await s.database.query('CREATE TRIGGER reject_backup BEFORE INSERT ON operational_backup_chunks FOR EACH ROW EXECUTE FUNCTION reject_backup()');
    try {const result=ok(await call('owner','POST','/api/admin/backups',{})).result;assert.equal(result.status,'failed');assert.match(result.error,/备份失败/);assert.equal(ok(await call('owner','GET','/api/admin/backups')).items[0].status,'failed');}
-   finally {fs.rmSync(dir);fs.renameSync(saved,dir);}
+   finally {await s.database.query('DROP TRIGGER reject_backup ON operational_backup_chunks');await s.database.query('DROP FUNCTION reject_backup()');}
    assert.equal(ok(await call('owner','GET','/api/goals/'+root)).goal.stat.value,12);
   }],
   ['完整备份可下载、日志按权限过滤且不包含秘密',async()=>{
