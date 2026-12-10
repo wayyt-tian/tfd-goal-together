@@ -203,6 +203,13 @@ def main():
         return
     if args.action == 'deploy' and dirty:
         raise RuntimeError('发布仅接受干净、已提交的 Git 源码；请先审查并提交本次发布内容。')
+    if args.action == 'deploy':
+        if args.identity or args.known_hosts or args.target or args.ref != 'HEAD':
+            raise RuntimeError('流式发布使用已审查的 production.json、HEAD 和系统 SSH 配置。')
+        result = subprocess.run([sys.executable, str(HERE / 'streaming.py'), 'deploy', '--execute'], cwd=project)
+        if result.returncode:
+            raise RuntimeError('流式发布未完成。')
+        return
     with tempfile.TemporaryDirectory(prefix='goal-release-client-') as temporary:
         bundle = Path(temporary) / 'release.tar.gz'
         artifacts, init_sql = build_local(project, commit, config, metadata, temporary) if args.action == 'deploy' else (None, None)

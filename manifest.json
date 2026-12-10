@@ -14,8 +14,8 @@
   "files": [
     {
       "path": ".agents/skills/goal-together-release/SKILL.md",
-      "bytes": 8754,
-      "sha256": "93c4886d8565bb5280927eb376bb43e1ea1081d25da7d36fa41dc23abe0c14a6"
+      "bytes": 6194,
+      "sha256": "c4ced7bf65c35da8293e8ca741e9da8de52a5cd3cfc12ba4dd6cca3f005ab71a"
     },
     {
       "path": ".agents/skills/goal-together-release/agents/openai.yaml",
@@ -24,8 +24,8 @@
     },
     {
       "path": ".agents/skills/goal-together-release/assets/compose.yaml",
-      "bytes": 1896,
-      "sha256": "eb40712af94e7af9f15cc0b2bbb7de8cbbb608358876e2d86d2974bda6faa725"
+      "bytes": 1987,
+      "sha256": "1e622d723655eaadf2be91ebe9d72369e6c616d813d6d383680d07041d44333c"
     },
     {
       "path": ".agents/skills/goal-together-release/assets/verify.Dockerfile",
@@ -34,18 +34,23 @@
     },
     {
       "path": ".agents/skills/goal-together-release/references/operations.md",
-      "bytes": 10927,
-      "sha256": "86fd36a02e41516d9322ef818c17600fb381650d1ac7fa8ae7c862352a5426e2"
+      "bytes": 11273,
+      "sha256": "9ddcfff3e37b0041b58b29724ce80adafe27cfb4761d69ad05365349fee15f8e"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/release.py",
-      "bytes": 12076,
-      "sha256": "d18198dca1defc0c217328f09059c2998d964ae1b4bc00ab5fd2f4ef546e3e7f"
+      "bytes": 12521,
+      "sha256": "7d856275c446170ad37c9e79dd0cbb31b8055ffaf44045a655a861d68bd001df"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/server.py",
       "bytes": 22349,
       "sha256": "b4ed91aa882d871d7fb394cf30443ff187ff1518ff67cdfe9bd08eec859fe285"
+    },
+    {
+      "path": ".agents/skills/goal-together-release/scripts/streaming.py",
+      "bytes": 12315,
+      "sha256": "115987a0df6ba0f0b9d2d243331a82b3341bee630547fa6f9a7581954f8af759"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/tls.py",
@@ -74,8 +79,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 6389,
-      "sha256": "cd0ae9d38131c0af52fb9b2d95054e3c161e4c5f1e5f4720a3397a2da4206793"
+      "bytes": 6440,
+      "sha256": "04db61f600f5909f0cbf400bd7f3342268ec66d02c6c71010db236396d6aa048"
     },
     {
       "path": "Dockerfile",
@@ -249,8 +254,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 9665,
-      "sha256": "366c2b57307af29d170de4774251a2692150134d2842a757e3a2703edb3f60eb"
+      "bytes": 10216,
+      "sha256": "b19e4a53e1956e97bc34637550cf424b4ea0e4033cbefb5a19adc4ddc10d07cd"
     },
     {
       "path": "docs/16_统一身份与局域网.md",
@@ -1186,6 +1191,11 @@
       "path": "tests/test-static.cjs",
       "bytes": 7411,
       "sha256": "621d3997ab7ed3a18b90906aa6ef2521354bb9173e7f9d0dec8694439ec51424"
+    },
+    {
+      "path": "tests/test-streaming-release.py",
+      "bytes": 3415,
+      "sha256": "dca1c5e7387939184b20acca34bc52f4ef4febb3d0b4fc148fb302661510fb67"
     },
     {
       "path": "tests/test-workbench-migration.cjs",
