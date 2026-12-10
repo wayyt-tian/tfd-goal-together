@@ -120,7 +120,7 @@ def configure(root):
     target.write_bytes(candidate.read_bytes())
 
 
-def receive(config, metadata):
+def receive(config, metadata, load_image=True):
     root = Path(config['root'])
     server.preflight(config, require_space=True)
     server.owned_root(root)
@@ -128,7 +128,8 @@ def receive(config, metadata):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if metadata.get('build_location') != 'local' or metadata['image'] != server.REPOSITORY+':'+metadata['release']:
             raise RuntimeError('只接受已完成本地验证的镜像。')
-        server.run(['docker', 'image', 'load'], capture=False)
+        if load_image:
+            server.run(['docker', 'image', 'load'], capture=False)
         actual_id = verify_image(metadata)
         destination = root / 'releases' / metadata['release']
         if destination.exists():
@@ -182,23 +183,24 @@ def receive(config, metadata):
         print(json.dumps(receipt))
 
 
-def remote_command(config, metadata):
+def remote_command(config, metadata, activate=False):
     files = {name: (HERE / name).read_text() for name in ['streaming.py', 'release.py', 'server.py', 'tls.py']}
     files['compose.yaml'] = (HERE.parent / 'assets/compose.yaml').read_text()
     payload = base64.b64encode(json.dumps(files).encode()).decode()
-    program = "import base64,json,pathlib,subprocess,sys,tempfile\nwith tempfile.TemporaryDirectory(prefix='goal-stream-') as d:\n r=pathlib.Path(d);s=r/'scripts';s.mkdir();a=r/'assets';a.mkdir()\n for n,v in json.loads(base64.b64decode("+repr(payload)+")).items():(a/n if n=='compose.yaml' else s/n).write_text(v)\n raise SystemExit(subprocess.call([sys.executable,str(s/'streaming.py'),'receive','--config',"+repr(json.dumps(config))+",'--metadata',"+repr(json.dumps(metadata))+"],stdin=sys.stdin.buffer))"
+    action = 'activate' if activate else 'receive'
+    program = "import base64,json,pathlib,subprocess,sys,tempfile\nwith tempfile.TemporaryDirectory(prefix='goal-stream-') as d:\n r=pathlib.Path(d);s=r/'scripts';s.mkdir();a=r/'assets';a.mkdir()\n for n,v in json.loads(base64.b64decode("+repr(payload)+")).items():(a/n if n=='compose.yaml' else s/n).write_text(v)\n raise SystemExit(subprocess.call([sys.executable,str(s/'streaming.py'),"+repr(action)+",'--config',"+repr(json.dumps(config))+",'--metadata',"+repr(json.dumps(metadata))+"],stdin=sys.stdin.buffer))"
     return 'python3 -c '+shlex.quote(program)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['deploy', 'receive'])
+    parser.add_argument('action', choices=['deploy', 'receive', 'activate'])
     parser.add_argument('--config')
     parser.add_argument('--metadata')
     parser.add_argument('--execute', action='store_true')
     args = parser.parse_args()
-    if args.action == 'receive':
-        receive(release.validate_config(json.loads(args.config)), json.loads(args.metadata))
+    if args.action in ['receive', 'activate']:
+        receive(release.validate_config(json.loads(args.config)), json.loads(args.metadata), load_image=args.action == 'receive')
         return
     project = release.find_project(Path.cwd())
     config = release.validate_config(json.loads((project / 'deploy/production.json').read_text()))

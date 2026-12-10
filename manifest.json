@@ -49,8 +49,8 @@
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/streaming.py",
-      "bytes": 12927,
-      "sha256": "21ba3eb4c90c93406a575409d93f030e37d8bc06bb92f4fd32cab0a954997d54"
+      "bytes": 13108,
+      "sha256": "16e159bef220f67a550f616542df1fb28ba38dea19dd2884707a696957859465"
     },
     {
       "path": ".agents/skills/goal-together-release/scripts/tls.py",
