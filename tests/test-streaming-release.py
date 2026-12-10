@@ -46,7 +46,7 @@ class StreamingTests(unittest.TestCase):
     def test_backup_verifies_database_stream_without_dump_file(self):
         self.assertIn('backupDatabase(db', streaming.BACKUP)
         self.assertIn('readBackup(db,reference)', streaming.BACKUP)
-        self.assertIn("['--list']", streaming.BACKUP)
+        self.assertIn("['--file=/dev/null']", streaming.BACKUP)
         self.assertNotIn('writeFile', streaming.BACKUP)
         self.assertNotIn('createWriteStream', streaming.BACKUP)
 

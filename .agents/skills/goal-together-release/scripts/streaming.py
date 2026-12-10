@@ -28,7 +28,7 @@ const {Readable}=require('node:stream');
  const db=createDatabase({url:'postgres://goal_together:'+encodeURIComponent(process.env.POSTGRES_PASSWORD)+'@postgres:5432/goal_together'});
  try{
   const reference=await backupDatabase(db,'before-release');
-  const child=postgresTool(db,'pg_restore',['--list']);child.stdout.resume();child.stderr.resume();
+  const child=postgresTool(db,'pg_restore',['--file=/dev/null']);child.stdout.resume();child.stderr.resume();
   const done=new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',code=>code===0?resolve():reject(new Error('归档校验失败')));});
   await Promise.all([pipeline(Readable.from(readBackup(db,reference)),child.stdin),done]);
   const info=await backupInfo(db,reference);console.log(JSON.stringify({reference,bytes:info.bytes}));
