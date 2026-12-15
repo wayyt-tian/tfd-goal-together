@@ -30,7 +30,7 @@ const COOKIE = 'guoqi_' + MODE;
 const dataDirectory = options.dataDirectory || DATA_DIRECTORY;
 const TODAY_OVERRIDE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.GUOQI_TODAY || '') ? process.env.GUOQI_TODAY : null;
 const SESSION_MS = 8 * 3600 * 1000;
-const { capabilities, can, canManageAccount } = require('./lib/permissions.cjs');
+const { capabilities, can, canManageAccount, workbenchRoles, canEnterWorkbench } = require('./lib/permissions.cjs');
 const { hashPassword, verifyPassword, safeEqualDigest, passwordValue, digest, setupCredential, issueToken } = require('./lib/accounts.cjs');
 const { MAX_DEPT_DEPTH } = require('./lib/directory.cjs');
 const database = createDatabase({url: options.url, schema: options.schema});
@@ -202,6 +202,7 @@ async function bootstrapFor(user) {
   }
   const data = await goals.bootstrap(user, extras);
   data.access.capabilities = capabilities(user); data.access.managementRole = user.role;
+  data.access.workbenchRole = !DEMO && canEnterWorkbench(user) ? user.workbench_role : '';
   data.me.phone = user.phone || ''; data.me.version = user.version;
   return data;
 }
@@ -904,8 +905,8 @@ async function api(request, response, pathname) {
       requireCondition(body.lastFour===undefined && body.password===undefined,'请通过一次性设置链接配置密码。');
       let savedId = id;
       if(body.workbenchRole !== undefined || body.workbenchAvailable !== undefined) {
-        requireCondition(can(user,'roles.assign'),'只有公司负责人可以管理创浪岛权限。',403);
-        requireCondition(body.workbenchRole === undefined || ['','manager','sales','marketing','ops'].includes(body.workbenchRole),'请选择有效的创浪岛岗位。');
+        requireCondition(can(user,'roles.assign'),'只有公司负责人可以管理创浪屿权限。',403);
+        requireCondition(body.workbenchRole === undefined || body.workbenchRole === '' || workbenchRoles.includes(body.workbenchRole),'请选择有效的创浪屿岗位。');
         requireCondition(body.workbenchAvailable === undefined || typeof body.workbenchAvailable === 'boolean','接单状态无效。');
       }
       if (existing) {
@@ -917,7 +918,16 @@ async function api(request, response, pathname) {
       }
       if(body.workbenchRole !== undefined || body.workbenchAvailable !== undefined) {
         await database.run('UPDATE users SET workbench_role=?,workbench_available=? WHERE id=?',body.workbenchRole ?? existing?.workbench_role ?? '',body.workbenchAvailable ?? existing?.workbench_available ?? true,savedId);
-        if(existing && body.workbenchRole !== undefined && body.workbenchRole !== existing.workbench_role)await database.run('DELETE FROM sessions WHERE user_id=?',savedId);
+        if (existing && body.workbenchRole !== undefined && body.workbenchRole !== existing.workbench_role) {
+          await database.run('DELETE FROM chuanglang_codes WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)', savedId);
+          await database.run('DELETE FROM chuanglang_tokens WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)', savedId);
+        }
+        if (body.workbenchRole !== undefined && body.workbenchRole !== (existing?.workbench_role || '')) {
+          await audit(user.id, body.workbenchRole ? 'workbench.assign' : 'workbench.revoke', savedId);
+        }
+        if (body.workbenchAvailable !== undefined && body.workbenchAvailable !== (existing?.workbench_available ?? true)) {
+          await audit(user.id, body.workbenchAvailable ? 'workbench.resume' : 'workbench.pause', savedId);
+        }
       }
       await orgChanged(user, {
         action: existing ? 'user.update' : 'user.create',
@@ -1053,6 +1063,21 @@ const handle = async (request, response) => {
   } catch (error) {
     response.buffered = false;
     if (!error.status) console.error('请求执行失败：', error.code || error.name);
+    if (!response.headersSent && error.status === 403 && request.url?.split('?')[0] === '/api/chuanglang/authorize' && request.headers.accept?.includes('text/html')) {
+      response.writeHead(403, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP});
+      return response.end(`<!doctype html><html lang="zh-CN"><head>
+        <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>创浪屿访问权限</title>
+        <style>
+          body{font:16px/1.65 system-ui,sans-serif;color:#292927;margin:0;padding:24px}
+          main{max-width:28rem;margin:18vh auto}h1{font-size:1.45rem;margin:20px 0 0}
+          p{color:#54575d;margin:8px 0 24px}a{color:#9d4600;text-underline-offset:4px}
+        </style>
+        </head><body><main><img src="/assets/brand/guoqi-logo-sm.webp" width="126" alt="锅气家族">
+        <h1>还没有创浪屿访问权限</h1>
+        <p>请联系公司负责人，在目标共创台的「设置与成员」中为你选择创浪屿岗位。</p>
+        <a href="../../#/">返回目标共创台</a></main></body></html>`);
+    }
     if (!response.headersSent) send(response, error.status || 500, {
       error: error.status ? error.message : '服务暂时出错了，请稍后重试。'
     });

@@ -90,7 +90,7 @@
     {
       "path": "README.md",
       "bytes": 3602,
-      "sha256": "bc824fbfa73957d61a9807a156b134e670d6b0bc5a52d66406dcd5a390420b03"
+      "sha256": "1400090a01a3f24663181f77ca8bd65b5e12bd1ac315b26cdb6a0f022ba8420a"
     },
     {
       "path": "assets/brand/README.md",
@@ -180,7 +180,7 @@
     {
       "path": "docs/00_先读我.md",
       "bytes": 6882,
-      "sha256": "2b6373272b7397a83936e80f6776756f5dbf802296ad08e64d940ba355533677"
+      "sha256": "1b648cd2240eb7b4af848e9fcc5251dd2bae74fa391c4c46a64613d93e1c3fdd"
     },
     {
       "path": "docs/01_产品与验收.md",
@@ -189,8 +189,8 @@
     },
     {
       "path": "docs/02_业务规则与权限.md",
-      "bytes": 17239,
-      "sha256": "d53e45c55afe842b3f560e80becec14e461b3a7a66796467527f5df0c73a20f7"
+      "bytes": 17364,
+      "sha256": "7ff50c956092e9d400d07f19697f5a018c080d6f4e1e0faf20b1509430355875"
     },
     {
       "path": "docs/03_架构与代码地图.md",
@@ -199,8 +199,8 @@
     },
     {
       "path": "docs/04_数据模型与接口.md",
-      "bytes": 20164,
-      "sha256": "660beebde42ed61a67f6c0b6fa02cc763f70389ac34a18fd70e7f56b109c8205"
+      "bytes": 20257,
+      "sha256": "78ae117675d7036520257f783bcdf3329bdc642a98f43c9a282b73bc1d7ecbde"
     },
     {
       "path": "docs/05_本地开发与数据续接.md",
@@ -215,7 +215,7 @@
     {
       "path": "docs/07_已知问题与迭代路线.md",
       "bytes": 7777,
-      "sha256": "24e1b32975a4e08e5a711cb5469912245f0434f731f15f971c2701fa6f50820e"
+      "sha256": "6f38f82929e92b9f33f05bdfb2c3e1984886d65775d71302747f1943e8f6d4d8"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -250,17 +250,17 @@
     {
       "path": "docs/14_正式模式与账号管理.md",
       "bytes": 11640,
-      "sha256": "fc9c897a75c3c9ec7ed1a7b0664c633002cc3fe824cbb63619ed188fd61093b7"
+      "sha256": "191dba18e38d256b0e47f492c5aae278256fedb83c78ecd52fb248a678ab9eec"
     },
     {
       "path": "docs/15_服务器发布.md",
       "bytes": 10216,
-      "sha256": "b19e4a53e1956e97bc34637550cf424b4ea0e4033cbefb5a19adc4ddc10d07cd"
+      "sha256": "8886b694390d1dcd687bb19ad95e276a67c43d6570009b1dede12a7f2a119a08"
     },
     {
       "path": "docs/16_统一身份与局域网.md",
-      "bytes": 6385,
-      "sha256": "1a055f4efc674daa66a63b68c4ee5602af74db7131db338812c1b27e23db8fbb"
+      "bytes": 8117,
+      "sha256": "c828e2c747aecd100d8db81b712ead9b77c081dfb3bb752032b736fc6a549018"
     },
     {
       "path": "docs/16_评论提及与反馈.md",
@@ -964,8 +964,8 @@
     },
     {
       "path": "src/application.cjs",
-      "bytes": 54346,
-      "sha256": "06de2891ee73896afa2b2052225d66f5966db34d8d294cff9fc935631a85caab"
+      "bytes": 56332,
+      "sha256": "7a6dbff9d5d1ed972fc0608d9b90209d329f1925a12acb8261e70db1b590e6a5"
     },
     {
       "path": "src/db/backup.cjs",
@@ -1024,8 +1024,8 @@
     },
     {
       "path": "src/lib/chuanglang-identity.cjs",
-      "bytes": 6808,
-      "sha256": "ac0dfd179079685b8b944408a5208f6dfa481dc1c72032b6a3eb97d481e087d2"
+      "bytes": 6716,
+      "sha256": "3e76c382d3ef0803b21c146dda466fe16559b11399ad8ee75d0be6b462a7e815"
     },
     {
       "path": "src/lib/demo.cjs",
@@ -1044,8 +1044,8 @@
     },
     {
       "path": "src/lib/management.cjs",
-      "bytes": 25648,
-      "sha256": "e28b8cc648482fcc77dc55db130fdf31175809fa6cfc54c902d680db6ce71b68"
+      "bytes": 25658,
+      "sha256": "3a272aa6db7fc095a30df1a8c5f81b875ce8cf1fce1d96b668ab227165fb087f"
     },
     {
       "path": "src/lib/monthly-reuse.cjs",
@@ -1054,8 +1054,8 @@
     },
     {
       "path": "src/lib/permissions.cjs",
-      "bytes": 648,
-      "sha256": "1efc4fc9e2a5442a33013455777302979ad9cac3973cac44ef9ba55cdf431fac"
+      "bytes": 865,
+      "sha256": "563a965b492a5f0a19244fa56be53fd43752ca5c4e0d4fb3f3f4a6c0a60b09ed"
     },
     {
       "path": "src/lib/person-results.cjs",
@@ -1094,8 +1094,8 @@
     },
     {
       "path": "tests/browser/formal.cjs",
-      "bytes": 11753,
-      "sha256": "f9cef5cbda40a1e63bb6ec1689ec4cd31ba1ea516b99d86f33fb6ad5b13e7e35"
+      "bytes": 13279,
+      "sha256": "c943ed8622b4c7485b0c54b7591375b05f29302b69dc58ecc6769a2fd487a66b"
     },
     {
       "path": "tests/browser/goal-cycles.cjs",
@@ -1114,8 +1114,8 @@
     },
     {
       "path": "tests/browser/identity.cjs",
-      "bytes": 3139,
-      "sha256": "a584b831439cd91cec2b9618a5fd384105e4925140408e3ec37cab2c089f79c6"
+      "bytes": 3273,
+      "sha256": "115659b244ed31c0a056f91f58b31a150b8ba9cd66fbc73215ddc6ff275dbceb"
     },
     {
       "path": "tests/browser/mentions.cjs",
@@ -1219,8 +1219,8 @@
     },
     {
       "path": "tests/test-identity.cjs",
-      "bytes": 5384,
-      "sha256": "70c0def193706ae7bc699df7b61a57fc7541c3e328eb5cd6fc1a56d57e889f28"
+      "bytes": 8951,
+      "sha256": "2c370ab0e2b5c5146f8b673ebae3f4c837874d78a3fb6d6f55ce8116409435ed"
     },
     {
       "path": "tests/test-import.cjs",
@@ -1264,8 +1264,8 @@
     },
     {
       "path": "tests/test-revenue-entry.cjs",
-      "bytes": 1626,
-      "sha256": "544337a8b5791f2c4a9d0ea38e9da5e5308b1cf9dd3abe5bfb8884e4d35b4165"
+      "bytes": 1802,
+      "sha256": "68d7c34a8d662e7cbc4e2ca3d3edd3581d85b0510d7d3f187dca4e649c01a013"
     },
     {
       "path": "tests/test-scale.cjs",
@@ -1379,8 +1379,8 @@
     },
     {
       "path": "web/js/main.jsx",
-      "bytes": 23694,
-      "sha256": "476b0b3a6472162ebd1d2d0f82c2ab4fe74b29c646fc1e0a3df6278c7cee4766"
+      "bytes": 23814,
+      "sha256": "85530cabe3646a08fbae4992750072fc1d46dcd931767622dca966a2c467a9e3"
     },
     {
       "path": "web/js/mentions.jsx",
@@ -1449,13 +1449,13 @@
     },
     {
       "path": "web/js/views/admin-tools.jsx",
-      "bytes": 33484,
-      "sha256": "d2e3940ae2d2863e35a288e014d576008dcd340256c45e00a80edc7c20ab33b5"
+      "bytes": 33677,
+      "sha256": "395ba346554647bcf73fd99cad8e132bcdfaded746ac77f1f52dfb2839c556d5"
     },
     {
       "path": "web/js/views/admin.jsx",
-      "bytes": 37782,
-      "sha256": "cf3063e6f4471306b0ac494bd2a92c2f2c9aad3803694f9823f6aee81590e864"
+      "bytes": 39938,
+      "sha256": "492c204517a1ad40821071eac86ea551cd2579a80533e6c5e6f815b9046b5830"
     },
     {
       "path": "web/js/views/auth.jsx",

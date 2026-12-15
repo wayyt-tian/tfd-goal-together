@@ -8,4 +8,8 @@ function can(user, capability) { return capabilities(user).includes(capability);
 function canManageAccount(actor, target) {
   return actor.role === 'owner' || actor.role === 'system_admin' && target?.role === 'member';
 }
-module.exports = { capabilities, can, canManageAccount };
+const workbenchRoles = ['manager', 'sales', 'marketing', 'ops'];
+function canEnterWorkbench(user) {
+  return Boolean(user?.active && workbenchRoles.includes(user.workbench_role));
+}
+module.exports = { capabilities, can, canManageAccount, workbenchRoles, canEnterWorkbench };

@@ -9,11 +9,11 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
   const plain = await startServer();
   async function initialize(server) {
     ok(await server.call('owner', 'POST', '/api/setup', {
-      name: '虚构创收接入负责人', phone: '13900009771', lastFour: '7711'
+      name: '虚构创浪屿接入负责人', phone: '13900009771', lastFour: '7711'
     }));
   }
   try {
-    await run('创收共创台入口', [
+    await run('创浪屿入口', [
       ['未登录不能取得工作台入口', async () => {
         assert.equal((await signed.rawCall('anonymous', 'GET', '/api/chuanglang/jump')).status, 401);
       }],
@@ -23,6 +23,8 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
       }],
       ['入口不携带用户快照或签名票据', async () => {
         await initialize(signed);
+        assert.equal((await signed.call('owner','GET','/api/chuanglang/jump')).status,403);
+        ok(await signed.call('owner','PUT','/api/users/1',{workbenchRole:'manager'}));
         assert.deepEqual(ok(await signed.call('owner', 'GET', '/api/chuanglang/jump')), {url:'https://gtm.tywldx.ltd'});
       }],
       ['退出登录后不能继续取得票据', async () => {

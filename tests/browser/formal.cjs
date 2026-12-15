@@ -2,11 +2,11 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {chromium}=require('@playwright/test');
+const {chromium,expect}=require('@playwright/test');
 const {startServer,ok,run}=require('../test-helpers.cjs');
 const {workbook}=require('../fixtures/directory.cjs');
 (async()=>{
- const s=await startServer({legacyFixtures:false,env:{GUOQI_DUAL:'1',GUOQI_TODAY:'2026-11-25'}});
+ const s=await startServer({legacyFixtures:false,env:{GUOQI_DUAL:'1',GUOQI_TODAY:'2026-11-25',CHUANGLANG_ORIGIN:'https://gtm.tywldx.ltd',CHUANGLANG_IDENTITY_KEY:require('node:crypto').randomBytes(32).toString('hex')}});
  const browser=await chromium.launch();const contexts=[];const errors=[];
  const evidence=path.resolve(__dirname,'../../test-results/formal');fs.mkdirSync(evidence,{recursive:true});
  async function pageFor(){const context=await browser.newContext({viewport:{width:1366,height:900},timezoneId:'Asia/Shanghai',reducedMotion:'reduce'});contexts.push(context);const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));return p;}
@@ -25,11 +25,32 @@ const {workbook}=require('../fixtures/directory.cjs');
    await page.locator('[name=name]').fill('虚构浏览器正式负责人');await page.locator('[name=phone]').fill('13900009301');await page.locator('[name=password]').fill('虚构浏览器正式密码1234');await page.locator('[name=confirmPassword]').fill('虚构浏览器正式密码1234');await page.locator('[name=setupToken]').fill(JSON.parse(fs.readFileSync(path.join(s.dir,'formal/setup-token.json'))).token);
    await page.locator('[type=submit]').click();await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);assert.equal(await page.locator('.nav a').count(),4);
   }],
-  ['创收共创台入口可打开独立页面，各宽度保持布局',async()=>{
-   await page.context().route('https://gtm.tywldx.ltd/**',route=>route.fulfill({contentType:'text/html',body:'<title>创收共创台测试入口</title>'}));
+  ['公司负责人默认无入口，分配岗位后可筛选并可单独暂停接单',async()=>{
+   await expect(page.locator('[data-act=open-chuanglang]')).toHaveCount(0);
+   await page.goto(s.origin+'/formal/#/admin/members');
+   await page.locator('[data-act=edit-user][data-id="1"]').click();
+   const role=dialog().locator('[name=workbenchRole]');
+   const available=dialog().locator('[name=workbenchAvailable]');
+   await expect(role).toHaveValue('');
+   await expect(available).toBeDisabled();
+   await role.selectOption('manager');
+   await available.selectOption('paused');
+   await dialog().locator('[data-submit]').click();
+   await expect(page.locator('.top-tools > [data-act=open-chuanglang]')).toHaveText('创浪屿');
+   const filter=page.getByLabel('按创浪屿权限筛选');
+   await filter.selectOption('none');
+   await expect(page.locator('[data-act=edit-user]')).toHaveCount(0);
+   await filter.selectOption('manager');
+   await expect(page.locator('[data-act=edit-user]')).toContainText('创浪屿 · 团队主管 · 暂停接单');
+   await page.reload();
+   await expect(filter).toHaveValue('manager');
+   await page.goto(s.origin+'/formal/#/');
+  }],
+  ['创浪屿入口可打开独立页面，各宽度保持布局',async()=>{
+   await page.context().route('https://gtm.tywldx.ltd/**',route=>route.fulfill({contentType:'text/html',body:'<title>创浪屿测试入口</title>'}));
    for(const width of [1366,768,390]){
     await page.setViewportSize({width,height:900});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`创收入口在 ${width} 像素溢出`);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`创浪屿入口在 ${width} 像素溢出`);
    }
    await page.setViewportSize({width:1366,height:900});
    const popupPromise=page.waitForEvent('popup');
@@ -37,18 +58,21 @@ const {workbook}=require('../fixtures/directory.cjs');
    const popup=await popupPromise;await popup.waitForURL('https://gtm.tywldx.ltd/');
    assert.equal(await popup.evaluate(()=>window.opener),null);await popup.close();
    await page.locator('.me-menu summary').click();
-   assert.equal(await page.locator('.me-menu [data-act=open-chuanglang]').innerText(),'创收共创台');
+   assert.equal(await page.locator('.me-menu [data-act=open-chuanglang]').innerText(),'创浪屿');
    await page.locator('.me-menu summary').click();
    await page.context().unroute('https://gtm.tywldx.ltd/**');
   }],
   ['组织和普通账号从页面创建，成员通过链接设置密码',async()=>{
    await page.goto(s.origin+'/formal/#/admin/org');await page.locator('[data-act=add-dept]').click();await dialog().locator('[name=name]').fill('虚构页面业务部');await dialog().locator('[data-submit]').click();await page.waitForFunction(()=>!document.querySelector('dialog[open]'));await page.getByText('虚构页面业务部',{exact:true}).waitFor();
    member=await createUser('虚构页面成员','13900009302');
+   await expect(member.locator('[data-act=open-chuanglang]')).toHaveCount(0);
    memberId=(await api(page,'GET','/api/admin/users')).users.find(u=>u.phone==='13900009302').id;
    await member.locator('.me-menu summary').click();assert.equal(await member.locator('a[href="#/admin"]').count(),0);await member.locator('a[href="#/account"]').click();await member.waitForSelector('.account-password');assert.match(await member.locator('.account-page').innerText(),/虚构页面成员/);
   }],
   ['系统管理员有管理入口，不能查看全公司业务及备份',async()=>{
    admin=await createUser('虚构页面系统管理员','13900009303','system_admin');await admin.locator('.me-menu summary').click();await admin.locator('a[href="#/admin"]').click();await admin.waitForSelector('.admin-list');
+   await expect(admin.locator('[data-act=open-chuanglang]')).toHaveCount(0);
+   await expect(admin.getByLabel('按创浪屿权限筛选')).toHaveCount(0);
    assert.equal(await admin.locator('a[href="#/admin/rules"]').count(),0);
    await admin.goto(s.origin+'/formal/#/admin/data');await admin.getByRole('heading',{name:'运行状态'}).waitFor();assert.equal(await admin.getByRole('button',{name:'创建备份',exact:true}).count(),0);
    await admin.screenshot({path:path.join(evidence,'system-admin-data.png'),fullPage:true});

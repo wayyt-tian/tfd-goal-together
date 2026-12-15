@@ -432,7 +432,7 @@ function createManagement(c) {
       const rows = await db.many('SELECT id,actor,action,subject,created_at AS at FROM audit WHERE ' + where.join(' AND ') + ' ORDER BY id DESC LIMIT 31', ...values);
       const items = rows.slice(0, limit).map(row => {
         let subjectLabel = '业务记录';
-        if (/^(account|user)\./.test(row.action)) subjectLabel = db.userById(Number(row.subject))?.name || db.userById(row.actor)?.name || '账号';
+        if (/^(account|user|workbench)\./.test(row.action)) subjectLabel = db.userById(Number(row.subject))?.name || db.userById(row.actor)?.name || '账号';
         else if (row.action.startsWith('department.')) subjectLabel = db.allDepartments().find(d => d.id === Number(row.subject))?.name || '部门';
         else if (row.action.startsWith('directory.')) subjectLabel = '成员通讯录';
         else if (row.action.startsWith('backup.')) subjectLabel = '数据库备份';
