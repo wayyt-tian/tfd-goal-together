@@ -211,7 +211,9 @@ export function shortDate(date) {
   return `${Number(m)}月${Number(d)}日`;
 }
 export function period(goal) {
-  return `${shortDate(goal.startDate)} – ${shortDate(goal.endDate)}`;
+  const crossYear = goal.startDate.slice(0, 4) !== goal.endDate.slice(0, 4);
+  const format = date => crossYear ? date.slice(0, 4) + '年' + shortDate(date) : shortDate(date);
+  return `${format(goal.startDate)} – ${format(goal.endDate)}`;
 }
 export function greeting() {
   const h = new Date().getHours();
@@ -245,6 +247,7 @@ export function sheet({
   body,
   wide = false,
   onMount,
+  onDismiss,
   onClose,
   footer = ''
 }) {
@@ -265,16 +268,16 @@ export function sheet({
     stack.splice(stack.indexOf(dialog), 1);
     onClose?.(dialog.returnValue);
   });
+  const dismiss = () => onDismiss ? onDismiss(dialog, close) : close('');
   dialog.addEventListener('click', event => {
-    if (event.target === dialog) close('');
-    if (event.target.closest('[data-close]')) {
+    if (event.target === dialog || event.target.closest('[data-close]')) {
       event.preventDefault();
-      close('');
+      dismiss();
     }
   });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    close('');
+    dismiss();
   });
   stack.push(dialog);
   dialog.showModal();

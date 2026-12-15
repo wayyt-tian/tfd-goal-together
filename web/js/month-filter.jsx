@@ -1,6 +1,6 @@
 import { Ui } from './react-runtime.jsx';
 import { store } from './store.js';
-import { shiftMonth } from './period.js';
+import { shiftMonth, spansMonths, overlapsMonth } from './period.js';
 import { icon } from './ui.jsx';
 
 export function monthFilter({ detail = false } = {}) {
@@ -15,6 +15,6 @@ export function monthFilter({ detail = false } = {}) {
       </Ui>
       <Ui as="button" type="button" className="btn soft sm" data-act="month-current" disabled={isCurrent}>回到当月</Ui>
     </Ui>
-    {detail ? <Ui as="p" className="month-hint">切换月份将返回目标地图</Ui> : !isCurrent ? <Ui as="p" className="month-hint">当前按所选月份周期筛选</Ui> : null}
+    {detail ? <Ui as="p" className="month-hint">{spansMonths(detail) && overlapsMonth(detail, store.month) ? '周期内切月可留在本页，超出周期返回地图' : '切换月份将返回目标地图'}</Ui> : !isCurrent ? <Ui as="p" className="month-hint">当前按所选月份周期筛选</Ui> : null}
   </Ui>;
 }

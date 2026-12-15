@@ -21,3 +21,18 @@ export function shiftMonth(month, offset) {
   if (nextYear < 1 || nextYear > 9999) return null;
   return `${String(nextYear).padStart(4, '0')}-${String(index % 12 + 1).padStart(2, '0')}`;
 }
+
+export function spansMonths(goal) {
+  return Boolean(goal && goal.startDate.slice(0, 7) !== goal.endDate.slice(0, 7));
+}
+
+export function monthName(month) {
+  return validMonth(month) ? month.slice(0, 4) + '年' + Number(month.slice(5)) + '月' : '';
+}
+
+export function progressDate(goal, month, today) {
+  if (today < goal.startDate) return null;
+  const end = today < goal.endDate ? today : goal.endDate;
+  const bounds = monthBounds(month);
+  return bounds && goal.startDate <= bounds[1] && end >= bounds[0] && bounds[1] < end ? bounds[1] : end;
+}

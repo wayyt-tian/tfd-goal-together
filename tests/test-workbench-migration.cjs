@@ -22,7 +22,7 @@ const {startServer,run,APP}=require('./test-helpers.cjs');
    await db.run("INSERT INTO event_reactions(event_seq,user_id,reaction,created_at,updated_at) VALUES (?,1,'like',now(),now())",event.id);
    await db.run('INSERT INTO cheers(event_seq,user_id,created_at) VALUES (?,1,now())',event.id);
    before=await snapshot();server=await startServer({legacyFixtures:false,dataDir:dir,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema}});
-   const report=JSON.parse(fs.readFileSync(path.join(dir,'migration-report.json')));assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['005-workbench-upgrade.sql','006-directory-sync-and-join.sql','007-shared-identity.sql']);
+   const report=JSON.parse(fs.readFileSync(path.join(dir,'migration-report.json')));assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['005-workbench-upgrade.sql','006-directory-sync-and-join.sql','007-shared-identity.sql','008-monthly-reuse.sql']);
    const schema={stdout:await require('./test-helpers.cjs').archiveSchema(db,report.backup)};assert.equal(fs.existsSync(path.join(dir,'backups')),false);assert.ok(!schema.stdout.includes('CREATE TABLE '+isolated.schema+'.period_reviews'));
   }],
   ['所有旧列原样保留，新字段默认值正确且重复启动不再次迁移',async()=>{
@@ -31,11 +31,11 @@ const {startServer,run,APP}=require('./test-helpers.cjs');
     const old=before[table][i],projected=Object.fromEntries(Object.keys(old).map(k=>[k,after[table][i][k]]));assert.deepEqual(projected,old,table+'旧字段保持原样');
    }
    assert.equal((await db.one('SELECT align_mode FROM goals')).align_mode,'rollup');assert.equal((await db.one('SELECT blocker FROM checkins')).blocker,'');
-   for(const table of ['period_reviews','checkin_recognitions'])assert.equal((await db.one('SELECT COUNT(*) AS n FROM '+table)).n,0);
-   assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,7);
+   for(const table of ['period_reviews','checkin_recognitions','goal_monthly_reuses'])assert.equal((await db.one('SELECT COUNT(*) AS n FROM '+table)).n,0);
+   assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,8);
    const count=(await db.one('SELECT COUNT(*) AS n FROM operational_backup_sets')).n;await server.stop();server=null;
    server=await startServer({legacyFixtures:false,dataDir:dir,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema}});
-   assert.equal((await db.one('SELECT COUNT(*) AS n FROM operational_backup_sets')).n,count);assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,7);
+   assert.equal((await db.one('SELECT COUNT(*) AS n FROM operational_backup_sets')).n,count);assert.equal((await db.one('SELECT COUNT(*) AS n FROM schema_migrations')).n,8);
   }]
  ]);}finally{await server?.stop();await db.close();await isolated.cleanup();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -98,7 +98,7 @@ let syncing = null, pending = false;
 export async function sync() {
   if (syncing) { pending = true; return syncing; }
   syncing = (async () => {
-    try { applyDelta(await get('/api/delta?since=' + store.seq)); }
+    try { await applyDelta(await get('/api/delta?since=' + store.seq)); }
     catch (error) { if (error.status === 401) location.reload(); }
     finally { syncing = null; if (pending) { pending = false; sync(); } }
   })();

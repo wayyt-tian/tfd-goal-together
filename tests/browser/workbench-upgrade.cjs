@@ -82,7 +82,7 @@ const { startServer, ok, run } = require('../test-helpers.cjs');
         await page.goto(server.origin + '/#/p/1/review');
         await page.waitForSelector('.person-page');
         assert.equal(await page.locator('[data-impact-snapshot]').count(), 0);
-        assert.match(await page.locator('.person-page').innerText(), /仅本人、汇报线上级与公司负责人可见/);
+        assert.match(await page.locator('.person-page').innerText(), /仅本人、汇报线上级、所辖部门负责人和公司负责人可见/);
       }],
 
       ['公司负责人：首屏专注目标与阻塞、右上角消息角标、极简重点关注看板与在途移交', async () => {

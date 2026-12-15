@@ -1,8 +1,10 @@
 import { Ui, joinNodes, renderInto, setActionDispatcher } from "./react-runtime.jsx";
 // 入口：启动 → 判断登录 → 外壳 + 路由 → 实时连接。
-import { get, post, setCsrf, connectLive } from "./api.js";
+import { get, post, setCsrf, connectLive, modeBase } from "./api.js";
+import { currentResultsHash } from './results-link.js';
 import { store, subscribe, load, sync, setLive, setOnline, setCheer, setInlineOpen, person, goal as getGoal, isAdmin, isLead, isMine, isMember, teamSet, canManageSettings, canAccessReview, periodTreeIds } from "./store.js";
-import { validMonth, shiftMonth } from './period.js';
+import { validMonth, shiftMonth, spansMonths, overlapsMonth, progressDate } from './period.js';
+import { openReuse } from './reuse.jsx';
 import { monthFilter } from './month-filter.jsx';
 import { esc, icon, avatar, toast, celebrate, $, sheet } from "./ui.jsx";
 import { openNewGoal, openCheckin, openSplit, openEdit, openMoveGoal, toggleJoin, reopen, cheer, voidCheckin } from "./forms.jsx";
@@ -17,6 +19,7 @@ const app = document.getElementById('app');
 const VIEWS = { home, map };
 const lazyViews = {
   goal: () => import('./views/goal.jsx'), team: () => import('./views/team.jsx'),
+  results: () => import('./views/results.jsx'),
   person: () => import('./views/person.jsx'), pulse: () => import('./views/pulse.jsx'),
   account: () => import('./views/account.jsx'), records: () => import('./views/records.jsx'), admin: () => import('./views/admin.jsx')
 };
@@ -58,7 +61,7 @@ function parseRoute() {
     params: { query }
   };
   if (parts[0] === 'p' && parts[1]) return {
-    name: 'person',
+    name: parts[2] === 'results' ? 'results' : 'person',
     params: {
       id: Number(parts[1]),
       tab: parts[2] || query.tab || 'goals',
@@ -103,7 +106,9 @@ function monthHash(hash, month) {
 }
 function changeMonth(month) {
   if (!validMonth(month) || month === store.month) return;
-  navigate(monthHash(current.name === 'goal' ? '#/map' : location.hash || '#/', month));
+  const g = current.name === 'goal' ? getGoal(current.params.id) : null;
+  const keep = spansMonths(g) && overlapsMonth(g, store.month) && overlapsMonth(g, month);
+  navigate(monthHash(current.name === 'goal' && !keep ? '#/map' : location.hash || '#/', month));
 }
 async function route() {
   const ticket = ++routeTicket;
@@ -116,6 +121,7 @@ async function route() {
       const g = getGoal(next.params.id);
       if (g && !periodTreeIds().has(g.id)) store.month = g.startDate.slice(0, 7);
     }
+    if (previousMonth !== store.month) store.inlineOpen = null;
     next.params.query.month = store.month;
     const normalized = monthHash(location.hash || '#/', store.month);
     if (location.hash !== normalized) history.replaceState(null, '', normalized);
@@ -158,7 +164,7 @@ function shellHtml() {
 }
 function navHtml(mobile) {
   return [joinNodes(NAV().map(([name, href, ic, label]) => {
-    const on = current.name === name || name === 'map' && current.name === 'goal' || name === 'team' && current.name === 'person' && current.params.id !== store.me.id;
+    const on = current.name === name || name === 'map' && current.name === 'goal' || ['person', 'results'].includes(current.name) && (current.params.id === store.me.id ? name === 'home' : name === 'team');
     const count = name === 'pulse' && current.name !== 'pulse' ? pulseBadge : 0;
     const badge = count > 0 ? <Ui as="em" className={"badge"} aria-label={`${count} 条新动态`}>{count > 99 ? '99+' : count}</Ui> : '';
     return <Ui as="a" href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>{icon(ic)}<Ui as="span">{label}</Ui>{badge}</Ui>;
@@ -177,7 +183,7 @@ function paintChrome() {
   const period = $('[data-period]');
   if (!period) return;
   period.hidden = !MONTH_VIEWS.has(current.name);
-  if (!period.hidden) morph(period, monthFilter({ detail: current.name === 'goal' }));
+  if (!period.hidden) morph(period, monthFilter({ detail: current.name === 'goal' ? getGoal(current.params.id) : null }));
 }
 function schedulePaint() {
   if (paintQueued) return;
@@ -242,6 +248,10 @@ function notify(events) {
     else if (e.type === 'checkin.created' && (e.data?.signal === 'help' || e.data?.confidence === 'low' || e.data?.askUserId === store.me.id) && g && (e.data?.askUserId === store.me.id || isMine(g) || teamSet().has(g.ownerId) || teamSet().has(e.actorId))) toast(`${actor} 在「${title}」上需要支持${e.data?.blocker ? '：' + esc(e.data.blocker) : ''}`, 'help', {
       ms: 5200
     });
+    else if (e.type === 'goal.created' && e.data?.reused && e.data.myPlanIds?.length) {
+      const linked = e.data.myPlanIds.map(getGoal).filter(Boolean);
+      if (linked.length) toast(actor + ' 邀请你参与新一期计划「' + linked[0].title + '」' + (linked.length > 1 ? '等 ' + linked.length + ' 项' : ''), 'ok', {ms:5200});
+    }
     else if (['goal.created', 'goal.split'].includes(e.type) && (e.data?.ownerIds || []).includes(store.me.id)) toast(`${actor} 邀请你负责「${title}」`, 'ok', {
       ms: 5200
     });
@@ -271,6 +281,17 @@ subscribe(kind => {
 });
 
 // ---------- 全局操作（data-act） ----------
+async function signOut() {
+  try {
+    await post('/api/logout', {});
+  } catch (error) {
+    if (error.status !== 401) return toast('未能退出登录，请刷新后重试。', 'error');
+  }
+  disconnect?.();
+  history.replaceState(null, '', modeBase + '/' + currentResultsHash());
+  location.reload();
+}
+
 const ACTIONS = {
   'month-select': el => {
     if (validMonth(el.value)) changeMonth(el.value);
@@ -278,16 +299,23 @@ const ACTIONS = {
   },
   'month-shift': el => changeMonth(shiftMonth(store.month, Number(el.dataset.offset))),
   'month-current': () => changeMonth(store.today.slice(0, 7)),
+  'reuse-goal': el => openReuse(el.dataset.id, el.dataset.month),
   'new-goal': el => {
     const parentId = el.dataset.parent || (current.name === 'goal' && getGoal(current.params.id)?.perms.child && el.classList.contains('fab') ? current.params.id : null);
     openNewGoal({
       parentId,
+      ownerId: Number(el.dataset.owner) || store.me.id,
       scope: el.dataset.scope || null,
       kind: el.dataset.kind || null
     });
   },
   'open-notifications': el => openNotificationCenter(el.dataset.filter || null),
-  'inline-checkin': el => setInlineOpen(el.dataset.id),
+  'inline-checkin': el => {
+    const g = getGoal(el.dataset.id);
+    if (!g) return;
+    if (store.month !== store.today.slice(0, 7) || progressDate(g, store.month, store.today) !== store.today) return openCheckin(g.id);
+    setInlineOpen(el.dataset.id);
+  },
   checkin: el => openCheckin(el.dataset.id),
   comment: el => openCheckin(el.dataset.id, {
     comment: true
@@ -303,21 +331,9 @@ const ACTIONS = {
   },
   go: el => navigate(el.dataset.href),
   reload: () => location.reload(),
-  logout: async () => {
-    try {
-      await post('/api/logout', {});
-    } catch {/* 已退出 */}
-    location.hash = '';
-    location.reload();
-  },
+  logout: signOut,
   'switch-mode': () => leaveMode(store.demo ? 'formal' : 'demo'),
-  'switch-persona': async () => {
-    try {
-      await post('/api/logout', {});
-    } catch {/* 忽略 */}
-    location.hash = '';
-    location.reload();
-  },
+  'switch-persona': signOut,
   'open-chuanglang': async () => {
     const target = window.open('about:blank', '_blank');
     if (target) target.opener = null;
@@ -410,9 +426,10 @@ function startApp(data, csrf) {
     });
   }
 }
-addEventListener('hashchange', () => {
+addEventListener('hashchange', event => {
   // 账户入口不属于业务路由；同页打开链接时重新启动认证页。
-  if (/^#\/(?:activate|join)(?:\?|$)/.test(location.hash)) {
+  const credentialEntry = /^#\/(?:activate|join)(?:\?|$)/;
+  if (credentialEntry.test(location.hash) || (!shellReady && event.oldURL && credentialEntry.test(new URL(event.oldURL).hash))) {
     location.reload();
     return;
   }
@@ -423,12 +440,18 @@ setInterval(() => {
 }, 30000);
 
 function resumeSignIn() {
+  const results = currentResultsHash();
+  if (results) {
+    history.replaceState(null, '', modeBase + '/' + results);
+    return false;
+  }
   const value = new URLSearchParams(location.search).get('signin_return');
-  if(!value)return false;
-  const target = new URL(value,location.origin);
-  const base = location.pathname.match(/^\/(formal|demo)/)?.[0] || '';
-  if(target.origin !== location.origin || target.pathname !== base+'/api/chuanglang/authorize')return false;
-  location.replace(target.href);return true;
+  if (!value) return false;
+  let target;
+  try { target = new URL(value, location.origin); } catch { return false; }
+  if (target.origin !== location.origin || target.username || target.password || target.pathname !== modeBase + '/api/chuanglang/authorize') return false;
+  location.replace(target.href);
+  return true;
 }
 async function boot() {
   try {

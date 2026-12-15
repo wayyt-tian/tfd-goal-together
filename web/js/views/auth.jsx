@@ -1,6 +1,7 @@
 import { Ui, joinNodes, renderInto } from "../react-runtime.jsx";
 // 进入前的四种页面：演示身份选择 / 首次初始化公司负责人 / 团队统一入驻链接 / 日常登录。
 import { ModeLinks } from "../modes.jsx";
+import { currentResultsHash } from '../results-link.js';
 import { get, post } from "../api.js";
 import { esc, icon } from "../ui.jsx";
 let currentSession = {};
@@ -33,6 +34,7 @@ function bindForm(root, url, onAuthed, collect) {
 const field = (name, label, attrs = {}) => <Ui as="label" className={"field"}><Ui as="span">{label}</Ui><Ui as="input" name={name} {...attrs} /></Ui>;
 export async function renderAuth(app, session, onAuthed) {
   currentSession = session;
+  const returnHint = currentResultsHash() && <p className="hint" data-results-login="">{icon('lock')}{session.demo ? '选择身份' : '登录'}后将返回分享的目标成果页，只显示当前账号有权查看的内容。</p>;
   if (session.demo && !location.hash.startsWith('#/activate') && !location.hash.startsWith('#/join')) {
     let personas = [],
       live = false;
@@ -43,7 +45,7 @@ export async function renderAuth(app, session, onAuthed) {
       } = await get('/api/demo/personas'));
     } catch {/* 演示身份不可用时回到登录 */}
     if (personas.length) {
-      renderInto(app, frame(<Ui as="div" className={"auth-card wide"}>{"\n        "}<Ui as="p" className={"eyebrow"}>{icon('sparkles')}{"演示模式 · 所有人物和数字都是虚构的"}</Ui>{"\n        "}<Ui as="h1">{"选一个身份，看看不同的人看到什么"}</Ui>{"\n        "}<Ui as="p" className={"muted"}>{"这家虚构公司有 63 位同事、5 个公司目标"}{live ? '；系统会每隔半分钟模拟一位同事更新进展，你可以观察页面实时“呼吸”' : ''}{"。"}</Ui>{"\n        "}<Ui as="div" className={"personas"}>{joinNodes(personas.map(p => <Ui as="button" type={"button"} className={"persona"} data-user={p.userId}>{"\n          "}<Ui as="span" className={"persona-tag"}>{esc(p.label)}</Ui><Ui as="b">{esc(p.name)}</Ui><Ui as="small">{esc(p.title || '')}{p.title && p.dept ? ' · ' : ''}{esc(p.dept || '')}</Ui><Ui as="span" className={"persona-sum"}>{esc(p.summary)}</Ui>{icon('arrow-right', 'go')}</Ui>), '')}</Ui>{"\n        "}<Ui as="p" className={"form-error"} role={"alert"} hidden={true} />{"\n      "}</Ui>, {
+      renderInto(app, frame(<Ui as="div" className={"auth-card wide"}>{"\n        "}<Ui as="p" className={"eyebrow"}>{icon('sparkles')}{"演示模式 · 所有人物和数字都是虚构的"}</Ui>{"\n        "}<Ui as="h1">{"选一个身份，看看不同的人看到什么"}</Ui>{returnHint}{"\n        "}<Ui as="p" className={"muted"}>{"这家虚构公司有 63 位同事、5 个公司目标"}{live ? '；系统会每隔半分钟模拟一位同事更新进展，你可以观察页面实时“呼吸”' : ''}{"。"}</Ui>{"\n        "}<Ui as="div" className={"personas"}>{joinNodes(personas.map(p => <Ui as="button" type={"button"} className={"persona"} data-user={p.userId}>{"\n          "}<Ui as="span" className={"persona-tag"}>{esc(p.label)}</Ui><Ui as="b">{esc(p.name)}</Ui><Ui as="small">{esc(p.title || '')}{p.title && p.dept ? ' · ' : ''}{esc(p.dept || '')}</Ui><Ui as="span" className={"persona-sum"}>{esc(p.summary)}</Ui>{icon('arrow-right', 'go')}</Ui>), '')}</Ui>{"\n        "}<Ui as="p" className={"form-error"} role={"alert"} hidden={true} />{"\n      "}</Ui>, {
         image: 'ip-happy',
         title: '欢迎体验锅气家族目标共创台'
       }));
@@ -130,7 +132,7 @@ export async function renderAuth(app, session, onAuthed) {
     return;
   }
   renderInto(app, frame(<Ui as="form" className="auth-card" noValidate>
-    <Ui as="h1">登录目标共创台</Ui><Ui as="p" className="muted">使用管理员为你开通的手机号和密码。</Ui>
+    <Ui as="h1">登录目标共创台</Ui><Ui as="p" className="muted">使用管理员为你开通的手机号和密码。</Ui>{returnHint}
     <Ui as="div" className="auth-body">{field('phone', '手机号', { inputMode: 'tel', autoComplete: 'username', maxLength: 20, autoFocus: true })}{field('password', '密码', { type: 'password', autoComplete: 'current-password', maxLength: 128 })}<Ui as="p" className="form-error" role="alert" hidden /></Ui>
     <Ui as="button" type="submit" className="btn primary block">登录</Ui><Ui as="p" className="muted small center">首次入驻可使用团队群内的统一入驻链接；忘记密码请联系管理员获取重置链接。</Ui>
   </Ui>));

@@ -4,7 +4,7 @@ import { store, person, children, goalMatchesMonth, collaboratorIds } from "./st
 import { esc, icon, sheet, plainUnit, avatar, statusChip, challengeChip, $ } from "./ui.jsx";
 
 // 局域网 http 访问时浏览器不提供 crypto.randomUUID，用 getRandomValues 兜底
-export const uid = prefix => [prefix + '-', crypto.randomUUID ? crypto.randomUUID() : [Date.now().toString(36) + '-', joinNodes([...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')), '')]];
+export const uid = prefix => [prefix + '-', crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('')];
 
 function personSubtitle(p) {
   return joinNodes([esc(p.dept || '公司直属'), p.title ? esc(p.title) : ''].filter(Boolean), ' · ');

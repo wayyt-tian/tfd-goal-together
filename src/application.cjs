@@ -237,15 +237,20 @@ async function orgChanged(user, detail) {
 function readBody(request) {
   if (request.bodyPromise) return request.bodyPromise;
   return request.bodyPromise = new Promise((resolve, reject) => {
-    let contents = '';
+    const limit = request.url?.startsWith('/api/admin/directory/preview') ? 8*1024*1024 : 1e6;
+    let contents = '', bytes = 0;
+    request.setEncoding('utf8');
     request.on('data', chunk => {
-      contents += chunk;
-      if (Buffer.byteLength(contents) > (request.url?.startsWith('/api/admin/directory/preview') ? 8*1024*1024 : 1e6)) {
-        reject(new RequestError(413, '提交的数据过大。'));
-        request.destroy();
+      if (bytes > limit) return;
+      bytes += Buffer.byteLength(chunk);
+      if (bytes > limit) {
+        reject(new RequestError(413, '提交的数据过大，请减少内容后重试。'));
+        return;
       }
+      contents += chunk;
     });
     request.on('end', () => {
+      if (bytes > limit) return;
       try {
         resolve(contents ? JSON.parse(contents) : {});
       } catch {
@@ -710,7 +715,7 @@ async function api(request, response, pathname) {
     });
   }
   if (pathname === '/api/goals' && method === 'POST') return mutate(async body => await goals.createGoal(user, body));
-  const goalMatch = pathname.match(/^\/api\/goals\/([A-Za-z0-9-]{1,80})(?:\/(split|join|done|archive|restore|checkins))?$/);
+  const goalMatch = pathname.match(/^\/api\/goals\/([A-Za-z0-9-]{1,80})(?:\/(split|reuse|join|done|archive|restore|checkins))?$/);
   if (goalMatch) {
     const [, id, action] = goalMatch;
     if (!action && method === 'GET') return send(response, 200, await goals.goalDetail(user, id, { month: query(request).get('month') }));
@@ -718,6 +723,7 @@ async function api(request, response, pathname) {
     if (action && method === 'POST') {
       const handlers = {
         split: goals.splitGoal,
+        reuse: goals.reuseGoal,
         join: goals.joinGoal,
         done: goals.setDone,
         archive: goals.archiveGoal,
@@ -733,6 +739,11 @@ async function api(request, response, pathname) {
   if (rewriteMatch && method === 'POST') return mutate(async body => await goals.rewriteCheckin(user, rewriteMatch[1], body));
   const recognizeMatch = pathname.match(/^\/api\/checkins\/([A-Za-z0-9-]{1,80})\/recognize$/);
   if (recognizeMatch && method === 'POST') return mutate(async body => await goals.recognizeCheckin(user, recognizeMatch[1], body));
+  const resultMatch = pathname.match(/^\/api\/people\/(\d+)\/results$/);
+  if (resultMatch && method === 'GET') {
+    const params = query(request);
+    return send(response, 200, await goals.personResults(user, Number(resultMatch[1]), params.get('from'), params.get('to')));
+  }
   const reviewMatch = pathname.match(/^\/api\/reviews\/(\d+)$/);
   if (reviewMatch && method === 'GET') return send(response, 200, await goals.periodSnapshot(user, Number(reviewMatch[1]), { month: query(request).get('month') }));
   if (reviewMatch && method === 'PUT') return mutate(async body => {

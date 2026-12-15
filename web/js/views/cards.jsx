@@ -1,8 +1,9 @@
 import React from "react";
 import { Ui, joinNodes } from "../react-runtime.jsx";
 // 目标在各处的展示形态：卡片（首页+行内极速记）、拆解行（目标页）、大纲（全部层级）、北极星、成员统计。
-import { store, goal as getGoal, person, ancestors, isRecent, departmentName, periodGoals, goalMatchesMonth, periodChildren } from "../store.js";
-import { esc, icon, num, pct, bar, statusChip, challengeChip, alignModeChip, flags, leafSummary, avatar, avatarStack, relTime, shortDate, ring, STATUS, daysSince } from "../ui.jsx";
+import { store, goal as getGoal, person, ancestors, isAdmin, isRecent, departmentName, periodGoals, goalMatchesMonth, periodChildren } from "../store.js";
+import { spansMonths } from '../period.js';
+import { period, esc, icon, num, pct, bar, statusChip, challengeChip, alignModeChip, flags, leafSummary, avatar, avatarStack, relTime, shortDate, ring, STATUS, daysSince } from "../ui.jsx";
 import { InlineCheckin } from "../inline-checkin.jsx";
 
 const RANK = {
@@ -67,12 +68,12 @@ export function goalCard(g, {
   const s = g.stat || {};
   const tone = STATUS[s.status]?.tone || 'muted';
   const parent = g.parentId ? getGoal(g.parentId) : null;
-  const canRecord = quick && g.perms.checkin && !s.childCount && !g.doneAt && (g.kind === 'measure' || s.status !== 'done');
+  const canRecord = quick && g.perms.checkin && (g.kind !== 'measure' || g.startDate <= store.today) && !s.childCount && !g.doneAt && (g.kind === 'measure' || s.status !== 'done');
   const canSplit = quick && !canRecord && g.perms.child && s.childCount === 0 && g.kind === 'measure' && s.status !== 'done';
   const inlineOpen = canRecord && store.inlineOpen === g.id;
   return <Ui as="article" className={`gcard tone-${tone}${inlineOpen ? ' is-inline' : ''}`} data-key={`gc-${esc(g.id)}`} key={`gc-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n    "}<Ui as="a" className={"cover"} href={`#/g/${esc(g.id)}`} aria-label={`打开「${esc(g.title)}」`} />{"\n    "}{showPath ? <Ui as="div" className={"gc-path"}>{icon(g.scope === 'personal' && !g.parentId ? 'sprout' : 'goal')}<Ui as="span">{pathText(g)}</Ui>{alignModeChip(g, parent, { small: true })}{challengeChip(g, { small: true })}</Ui> : ''}{"\n    "}<Ui as="div" className={"gc-head"}><Ui as="h3">{esc(g.title)}</Ui><Ui as="span" className={"gc-chips"}>{!showPath ? challengeChip(g, { small: true }) : ''}{statusChip(s, {
         small: true
-      })}</Ui></Ui>{!goalMatchesMonth(g) ? <Ui as="p" className={"ctx-note"} data-period-context={""}>{icon('eye')}{"路径上下文：所选月份的目标在这条路径下。"}</Ui> : null}{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}{g.guardrail ? <Ui as="p" className={"gc-guardrail"}>{icon('flag')}{"护栏："}{esc(g.guardrail)}</Ui> : ''}{"\n    "}{s.blocker && s.status !== 'done' ? <Ui as="p" className={"gc-blocker"}>{icon('life-buoy')}{esc(s.blocker)}{s.askUserId ? `（求助 ${esc(person(s.askUserId).name)}）` : ''}</Ui> : ''}{"\n    "}<Ui as="div" className={"gc-foot"}>{"\n      "}{flags(s, {
+      })}</Ui></Ui>{!goalMatchesMonth(g) ? <Ui as="p" className={"ctx-note"} data-period-context={""}>{icon('eye')}{"路径上下文：所选月份的目标在这条路径下。"}</Ui> : spansMonths(g) ? <p className="ctx-note">{icon('calendar')}跨月累计 · {period(g)}</p> : null}{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}{g.guardrail ? <Ui as="p" className={"gc-guardrail"}>{icon('flag')}{"护栏："}{esc(g.guardrail)}</Ui> : ''}{"\n    "}{s.blocker && s.status !== 'done' ? <Ui as="p" className={"gc-blocker"}>{icon('life-buoy')}{esc(s.blocker)}{s.askUserId ? `（求助 ${esc(person(s.askUserId).name)}）` : ''}</Ui> : ''}{"\n    "}<Ui as="div" className={"gc-foot"}>{"\n      "}{flags(s, {
         compact: true
       })}{"\n      "}{s.childCount ? <Ui as="span" className={"muted"}>{leafSummary(s)}</Ui> : ''}{"\n      "}{showOwner ? <Ui as="span" className={"who"}>{avatar(g.ownerId, 'xs')}{esc(person(g.ownerId).name)}</Ui> : g.memberIds.length ? <Ui as="span" className={"who"}>{avatarStack([g.ownerId, ...g.memberIds], 4)}</Ui> : ''}{"\n      "}<Ui as="span" className={"grow"} />{"\n      "}{!s.childCount && !flags(s) ? updated(g) : ''}{"\n      "}{canRecord ? <Ui as="button" type={"button"} className={`btn ${inlineOpen ? 'ghost' : 'soft'} sm lift`} data-act={"inline-checkin"} data-id={esc(g.id)} aria-expanded={inlineOpen}>{icon('zap')}{inlineOpen ? '收起' : '记进展'}</Ui> : ''}{"\n      "}{canSplit ? <Ui as="button" type={"button"} className={"btn ghost sm lift"} data-act={"split"} data-id={esc(g.id)}>{icon('git-fork')}{"拆给成员"}</Ui> : ''}{"\n    "}</Ui>{"\n    "}{inlineOpen ? <InlineCheckin goal={g} /> : null}{"\n  "}</Ui>;
 }
@@ -131,14 +132,23 @@ export function outline(rootGoal, {
 export function northStar(g) {
   const s = g.stat || {};
   const tone = STATUS[s.status]?.tone || 'muted';
-  return <Ui as="article" className={`star tone-${tone}`} data-key={`ns-${esc(g.id)}`} key={`ns-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n    "}<Ui as="a" className={"cover"} href={`#/g/${esc(g.id)}`} aria-label={`下探「${esc(g.title)}」`} />{"\n    "}<Ui as="div" className={"star-top"}>{ring(s, 72)}<Ui as="div" className={"star-title"}><Ui as="div" className={"star-badges"}>{challengeChip(g, { small: true })}</Ui><Ui as="h3">{esc(g.title)}</Ui><Ui as="p">{avatar(g.ownerId, 'xs')}{esc(person(g.ownerId).name)}{" 负责 · "}{shortDate(g.startDate)}{"–"}{shortDate(g.endDate)}</Ui></Ui></Ui>{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}{g.guardrail ? <Ui as="p" className={"star-guardrail"}>{icon('flag')}{"护栏："}{esc(g.guardrail)}</Ui> : ''}{"\n    "}<Ui as="div" className={"star-foot"}>{statusChip(s, {
+  return <Ui as="article" className={`star tone-${tone}`} data-key={`ns-${esc(g.id)}`} key={`ns-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n    "}<Ui as="a" className={"cover"} href={`#/g/${esc(g.id)}`} aria-label={`下探「${esc(g.title)}」`} />{"\n    "}<Ui as="div" className={"star-top"}>{ring(s, 72)}<Ui as="div" className={"star-title"}><Ui as="div" className={"star-badges"}>{challengeChip(g, { small: true })}</Ui><Ui as="h3">{esc(g.title)}</Ui><Ui as="p">{avatar(g.ownerId, 'xs')}{esc(person(g.ownerId).name)}{" 负责 · "}{period(g)}{spansMonths(g) && ' · 跨月累计'}</Ui></Ui></Ui>{"\n    "}{numbers(g)}{"\n    "}{bar(s)}{"\n    "}{g.guardrail ? <Ui as="p" className={"star-guardrail"}>{icon('flag')}{"护栏："}{esc(g.guardrail)}</Ui> : ''}{"\n    "}<Ui as="div" className={"star-foot"}>{statusChip(s, {
         small: true
       })}{s.leaf?.help ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{s.leaf.help}{" 需要支持"}</Ui> : ''}{s.leaf?.risk ? <Ui as="span" className={"chip tone-risk sm"}>{icon('triangle-alert')}{s.leaf.risk}{" 项落后"}</Ui> : ''}{"\n      "}<Ui as="span" className={"grow"} /><Ui as="span" className={"muted"}>{s.childCount ? `${s.leaf.total} 项 · ${s.people} 人` : '还没拆解'}</Ui></Ui>{"\n    "}{!goalMatchesMonth(g) ? <Ui as="p" className={"ctx-note"} data-period-context={""}>{icon('eye')}{"路径上下文：所选月份的目标在这条路径下，数字为整条路径汇总。"}</Ui> : g.context ? <Ui as="p" className={"ctx-note"}>{icon('eye')}{"你在这条路径上，所以能看到它的全貌"}</Ui> : ''}{"\n  "}</Ui>;
 }
 
 // 某个人关联的目标与状态（只基于你能看到的目标）
-export function personSummary(id) {
-  const list = periodGoals();
+export function teamSummaries() {
+  const ids = isAdmin() ? [...store.people.keys()] : store.access.teamIds;
+  const linked = new Map(ids.filter(id => id !== store.me.id && person(id).active).map(id => [id, []]));
+  for (const g of periodGoals()) {
+    linked.get(g.ownerId)?.push(g);
+    for (const id of g.memberIds) if (id !== g.ownerId) linked.get(id)?.push(g);
+  }
+  return [...linked].map(([id, goals]) => ({ p: person(id), s: personSummary(id, goals) }));
+}
+
+export function personSummary(id, list = periodGoals()) {
   const owned = list.filter(g => g.ownerId === id);
   const joined = list.filter(g => g.memberIds.includes(id) && g.ownerId !== id);
   const linked = [...owned, ...joined];
@@ -148,7 +158,8 @@ export function personSummary(id) {
   const stale = active.filter(g => g.stat.stale && g.ownerId === id).length;
   const last = linked.map(g => g.stat?.ownLast).filter(Boolean).sort().pop() || null;
   const pathLast = last ? null : owned.filter(g => g.stat?.childCount).map(g => g.stat.lastDate).filter(Boolean).sort().pop() || null;
-  const worst = help ? 'help' : count('risk') ? 'risk' : count('watch') ? 'watch' : stale ? 'stale' : linked.length ? count('done') === linked.length ? 'done' : 'ok' : 'none';
+  const quiet = !linked.length ? 'none' : count('done') === linked.length ? 'done' : count('neutral') ? 'neutral' : count('upcoming') ? 'upcoming' : 'ok';
+  const worst = help ? 'help' : count('risk') ? 'risk' : count('watch') ? 'watch' : stale ? 'stale' : quiet;
   return {
     owned,
     joined,
@@ -165,6 +176,7 @@ export function personSummary(id) {
   };
 }
 export function worstChip(summary) {
+  if (['upcoming', 'neutral'].includes(summary.worst)) return statusChip({ status: summary.worst }, { small: true });
   const map = {
     help: ['tone-help', 'life-buoy', '需要支持'],
     risk: ['tone-risk', 'triangle-alert', `${summary.risk} 项落后`],

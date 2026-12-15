@@ -108,7 +108,9 @@ export function describe(e) {
         return {
           icon: 'sparkles',
           tone: 'new',
-          text: <>{actor}{" 新建了 "}{title}{where}</>,
+          text: <>{actor}{d.reused ? ' 创建了新一期计划 ' : ' 新建了 '}{title}{where}
+            {d.myPlanIds?.map(getGoal).filter(g => g && g.id !== e.goalId && (g.ownerId === store.me.id || g.memberIds.includes(store.me.id))).map(g => <a key={g.id} className="plan-assignment" href={'#/g/' + encodeURIComponent(g.id) + '?month=' + g.startDate.slice(0,7)}>{g.ownerId === store.me.id ? '我负责' : '我协作'} · {g.title}{icon('chevron-right')}</a>)}
+          </>,
           sub: joinNodes([
             d.kind === 'measure' && d.target !== null ? `目标 ${num(d.target)} ${esc(d.unit || '')}` : d.kind === 'action' ? '做完就行' : '',
             d.alignMode === 'driver' && d.kind === 'measure' ? '支撑指标' : '',

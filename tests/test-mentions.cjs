@@ -206,7 +206,7 @@ const { postgresTool }=require('../src/db/backup.cjs');
     const before={};for(const table of ['goals','checkins','events','cheers','user_state','users'])before[table]=await db.many('SELECT * FROM '+table);
     upgraded=await startServer({legacyFixtures:false,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema,GUOQI_DUAL:'0'}});
     const report=JSON.parse(fs.readFileSync(path.join(upgraded.dir,'migration-report.json')));
-    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['003-collaboration.sql','004-reaction-cheer.sql','005-workbench-upgrade.sql','006-directory-sync-and-join.sql','007-shared-identity.sql']);
+    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['003-collaboration.sql','004-reaction-cheer.sql','005-workbench-upgrade.sql','006-directory-sync-and-join.sql','007-shared-identity.sql','008-monthly-reuse.sql']);
     const dump=await require('./test-helpers.cjs').archiveBytes(db,report.backup);assert.equal(fs.existsSync(path.join(upgraded.dir,'backups')),false);
     for(const table of Object.keys(before)){
      const cols=before[table][0]?Object.keys(before[table][0]).map(k=>`"${k}"`).join(','):'*';
@@ -239,7 +239,7 @@ const { postgresTool }=require('../src/db/backup.cjs');
     const before={};for(const table of ['goals','goal_members','checkins','events','event_reactions','notifications','users'])before[table]=await db.many('SELECT * FROM '+table+' ORDER BY 1');
     upgraded=await startServer({legacyFixtures:false,env:{DATABASE_URL:isolated.url,DATABASE_SCHEMA:isolated.schema,GUOQI_DUAL:'0'}});
     const report=JSON.parse(fs.readFileSync(path.join(upgraded.dir,'migration-report.json')));
-    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['004-reaction-cheer.sql','005-workbench-upgrade.sql','006-directory-sync-and-join.sql','007-shared-identity.sql']);
+    assert.equal(report.status,'applied');assert.deepEqual(report.migrations,['004-reaction-cheer.sql','005-workbench-upgrade.sql','006-directory-sync-and-join.sql','007-shared-identity.sql','008-monthly-reuse.sql']);
     const dump=await require('./test-helpers.cjs').archiveBytes(db,report.backup);assert.equal(fs.existsSync(path.join(upgraded.dir,'backups')),false);
     const child=postgresTool(db,'pg_restore',['--schema-only','--file=-']);let backupSchema='',backupError='';
     child.stdout.on('data',chunk=>{backupSchema+=chunk;});child.stderr.on('data',chunk=>{backupError+=chunk;});

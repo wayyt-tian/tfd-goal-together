@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Ui, joinNodes } from "../react-runtime.jsx";
 // 个人主页与受控权限「周期成果快照（Impact Snapshot）」：支持长列表分页、三问自评与上级校准（绝不公开排名）。
-import { get } from "../api.js";
+import { get, getEventHead } from "../api.js";
 import { store, person, teamSet, isAdmin, canAccessReview, eventMatchesMonth, mutate } from "../store.js";
 import { esc, icon, avatar, emptyState, num, pct, statusChip, challengeChip, confidenceChip, shortDate, toast } from "../ui.jsx";
 import { personSummary, goalCard, byAttention, section, worstChip, lastText } from "./cards.jsx";
 import { grouped } from "./feed.jsx";
+
+import { resultsHash } from '../results-link.js';
+import { shiftMonth } from '../period.js';
 
 const GOAL_PAGE = 12;
 const EVENT_PAGE = 16;
@@ -30,10 +33,10 @@ function freshState(id) {
     events: [],
     nextEvent: null,
     eventsLoaded: false,
-    loadingMoreEvents: false,
+    pendingHead: null,
+    pendingHistory: null,
     error: '',
     timer: null,
-    token: 0,
     snapToken: 0,
     snapshot: null,
     snapLoaded: false,
@@ -42,22 +45,37 @@ function freshState(id) {
   };
 }
 
-async function loadEvents(ctx) {
-  const state = s, id = s.id, month = s.month, token = ++s.token;
-  s.loadingMoreEvents = false;
+async function loadEvents(ctx, { older = false, merge = false } = {}) {
+  if (older && (!s.nextEvent || s.pendingHistory)) return;
+  const state = s;
+  const slot = older ? 'pendingHistory' : 'pendingHead';
+  const updates = new Map();
+  if (!merge && !older) s.pendingHistory = null;
+  s[slot] = updates;
+  const current = () => s === state && s.active && s[slot] === updates && s.month === store.month;
+  const url = `/api/events?person=${s.id}&limit=${EVENT_PAGE}&month=${encodeURIComponent(s.month)}`;
+  const anchor = merge && s.eventsLoaded ? s.events[0]?.seq ?? null : null;
+  if (older) ctx.refresh();
   try {
-    const { items, next } = await get(`/api/events?person=${id}&limit=${EVENT_PAGE}&month=${encodeURIComponent(month)}`);
-    if (s !== state || !s.active || token !== s.token || month !== store.month) return;
-    s.events = items;
-    s.nextEvent = next;
-    s.eventsLoaded = true;
+    const { items, next } = older
+      ? await get(`${url}&before=${encodeURIComponent(s.nextEvent)}`)
+      : await getEventHead(url, { anchor, current });
+    if (!current()) return;
+    const visible = merge || older ? s.events.filter(event => eventMatchesMonth(event)) : [];
+    const events = new Map(visible.map(item => [item.seq, item]));
+    for (const item of items) events.set(item.seq, updates.get(item.seq) || item);
+    s.events = [...events.values()].sort((a, b) => b.seq - a.seq);
+    if (anchor === null) s.nextEvent = next;
     s.error = '';
   } catch (error) {
-    if (s !== state || !s.active || token !== s.token || month !== store.month) return;
-    s.error = error.message;
-    s.eventsLoaded = true;
+    if (current()) s.error = error.message;
+  } finally {
+    if (current()) {
+      s[slot] = null;
+      s.eventsLoaded = true;
+      ctx.refresh();
+    }
   }
-  ctx.refresh();
 }
 
 async function loadSnapshot(ctx) {
@@ -185,7 +203,7 @@ function ImpactSnapshotView({ userId, snapshot, onSaved }) {
   return <div className="impact-wrap" data-impact-snapshot="">
     <p className="scope-note impact-privacy">
       {icon('lock')}
-      <span>受控权限「周期成果快照」（{snapshot.period}）：仅本人、汇报线上级与公司负责人可见，聚焦客观事实与成长校准，绝不生成全员排行榜。</span>
+      <span>受控权限「周期成果快照」（{snapshot.period}）：仅本人、汇报线上级、所辖部门负责人和公司负责人可见，聚焦客观事实与成长校准，绝不生成全员排行榜。</span>
     </p>
 
     <div className="impact-metrics">
@@ -317,11 +335,10 @@ export default {
     return params.tab === 'review' ? `${base} · 周期成果快照` : base;
   },
   enter(params, ctx) {
-    const samePersonMonth = s.id === params.id && s.month === store.month;
+    const samePersonMonth = s.active && s.id === params.id && s.month === store.month;
     clearTimeout(s.timer);
     if (!samePersonMonth) {
       s.active = false;
-      s.token++;
       s.snapToken++;
       s = freshState(params.id);
       s.active = true;
@@ -335,7 +352,6 @@ export default {
   },
   leave() {
     s.active = false;
-    s.token++;
     s.snapToken++;
     clearTimeout(s.timer);
   },
@@ -343,14 +359,18 @@ export default {
     if (kind === 'delta' && params.tab === 'review' && ((store.removedGoalIds || []).length || (store.reviewUpdates || []).some(update => update.userId === Number(s.id) && update.period === s.month))) loadSnapshot(ctx);
     if (kind === 'delta' && (store.updatedEvents || []).length) {
       const updates = new Map(store.updatedEvents.map(event => [event.seq, event]));
+      for (const pending of [s.pendingHead, s.pendingHistory]) {
+        if (pending) for (const [seq, event] of updates) pending.set(seq, event);
+      }
       s.events = s.events.map(event => updates.get(event.seq) || event);
       clearTimeout(s.timer);
       s.timer = setTimeout(() => {
-        loadEvents(ctx);
+        loadEvents(ctx, { merge: true });
         if (params.tab === 'review') loadSnapshot(ctx);
       }, 500);
     }
     if (kind === 'load') {
+      clearTimeout(s.timer);
       s.month = store.month;
       s.limits = { owned: GOAL_PAGE, joined: GOAL_PAGE, personal: GOAL_PAGE };
       s.snapLoaded = false;
@@ -377,10 +397,11 @@ export default {
     const tab = params.tab === 'review' ? 'review' : 'goals';
     const limited = !self && !isAdmin() && !teamSet().has(p.id);
 
-    return <Ui as="div" className={"page person-page"}>{"\n      "}<Ui as="section" className={"person-head"} data-key={`ph-${p.id}`} key={`ph-${p.id}`}>{"\n        "}{avatar(p.id, 'xl')}{"\n        "}<Ui as="div" className={"ph-main"}><Ui as="h1">{esc(p.name)}{p.active ? '' : <Ui as="small" className={"muted"}>{"（已离职）"}</Ui>}</Ui>{"\n          "}<Ui as="p" className={"muted"}>{esc(p.title || '成员')}{" · "}{esc(p.dept)}</Ui>{"\n          "}<Ui as="div" className={"ph-rel"}>{manager ? <Ui as="a" href={`#/p/${manager.id}`}>{icon('corner-down-right')}{"汇报给 "}{avatar(manager.id, 'xs')}{esc(manager.name)}</Ui> : ''}{reports.length ? <Ui as="span">{icon('users')}{reports.length}{" 位直属成员"}</Ui> : ''}</Ui></Ui>{"\n        "}<Ui as="div" className={"ph-state"}>{worstChip(sum)}<Ui as="small" className={"muted"}>{lastText(sum.last, sum)}</Ui></Ui>{"\n      "}</Ui>{"\n      "}{allowReview ? <Ui as="nav" className={"tabs"} aria-label={"个人主页视图"}>
+    return <Ui as="div" className={"page person-page"}>{"\n      "}<Ui as="section" className={"person-head"} data-key={`ph-${p.id}`} key={`ph-${p.id}`}>{"\n        "}{avatar(p.id, 'xl')}{"\n        "}<Ui as="div" className={"ph-main"}><Ui as="h1">{esc(p.name)}{p.active ? '' : <Ui as="small" className={"muted"}>{"（已离职）"}</Ui>}</Ui>{"\n          "}<Ui as="p" className={"muted"}>{esc(p.title || '成员')}{" · "}{esc(p.dept)}</Ui>{"\n          "}<Ui as="div" className={"ph-rel"}>{manager ? <Ui as="a" href={`#/p/${manager.id}`}>{icon('corner-down-right')}{"汇报给 "}{avatar(manager.id, 'xs')}{esc(manager.name)}</Ui> : ''}{reports.length ? <Ui as="span">{icon('users')}{reports.length}{" 位直属成员"}</Ui> : ''}</Ui></Ui>{"\n        "}<Ui as="div" className={"ph-state"}>{worstChip(sum)}<Ui as="small" className={"muted"}>{lastText(sum.last, sum)}</Ui></Ui>{"\n      "}</Ui>{"\n      "}{allowReview ? <Ui as="nav" className="tabs personal-tabs" aria-label="个人主页视图">
         <Ui as="a" href={`#/p/${p.id}`} className={tab !== 'review' ? 'on' : ''}>{icon('target')}{"目标与动态"}</Ui>
         <Ui as="a" href={`#/p/${p.id}/review`} className={tab === 'review' ? 'on' : ''} data-review-tab={""}>{icon('trophy')}{"周期成果快照"}</Ui>
-      </Ui> : null}{"\n      "}{tab === 'review' ? (!allowReview ? <Ui as="div" className={"soft-empty"}>{icon('lock')}<Ui as="span">{"周期成果快照仅本人、汇报线上级与公司负责人可见，不公开展示。"}</Ui><Ui as="a" className={"btn soft sm"} href={`#/p/${p.id}`}>{"查看目标与动态"}</Ui></Ui> : !s.snapLoaded ? <Ui as="div" className={"loading"}>{icon('orbit')}{"正在汇总周期成果快照…"}</Ui> : s.snapError || !s.snapshot ? <Ui as="div" className={"soft-empty"}>{icon('info')}<Ui as="span">{s.snapError || '暂时无法读取周期成果快照。'}</Ui></Ui> : <ImpactSnapshotView key={`${p.id}:${store.month}`} userId={p.id} snapshot={s.snapshot} onSaved={next => { s.snapshot = next; ctx.refresh(); }} />) : <>
+        <a href={resultsHash(p.id, {from: shiftMonth(store.month,-2) || '0001-01', to: store.month})} data-results-tab="">{icon('trending-up')}跨周期成果</a>
+      </Ui> : null}{"\n      "}{tab === 'review' ? (!allowReview ? <Ui as="div" className={"soft-empty"}>{icon('lock')}<Ui as="span">{"周期成果快照仅本人、汇报线上级、所辖部门负责人和公司负责人可见，不公开展示。"}</Ui><Ui as="a" className={"btn soft sm"} href={`#/p/${p.id}`}>{"查看目标与动态"}</Ui></Ui> : !s.snapLoaded ? <Ui as="div" className={"loading"}>{icon('orbit')}{"正在汇总周期成果快照…"}</Ui> : s.snapError || !s.snapshot ? <Ui as="div" className={"soft-empty"}>{icon('info')}<Ui as="span">{s.snapError || '暂时无法读取周期成果快照。'}</Ui></Ui> : <ImpactSnapshotView key={`${p.id}:${store.month}`} userId={p.id} snapshot={s.snapshot} onSaved={next => { s.snapshot = next; ctx.refresh(); }} />) : <>
         {limited ? <Ui as="p" className={"scope-note"}>{icon('eye')}{"你只能看到和你相关的目标路径上的内容。"}</Ui> : ''}
         <Ui as="div" className={"mini-stats"}>{"\n        "}<Ui as="span"><Ui as="b">{owned.length}</Ui>{"负责"}</Ui><Ui as="span"><Ui as="b">{joined.length}</Ui>{"参与"}</Ui><Ui as="span"><Ui as="b">{personal.length}</Ui>{"自主"}</Ui>{"\n        "}<Ui as="span" className={"t-risk"}><Ui as="b">{sum.risk}</Ui>{"落后"}</Ui><Ui as="span" className={"t-help"}><Ui as="b">{sum.help}</Ui>{"需要支持"}</Ui><Ui as="span" className={"t-done"}><Ui as="b">{sum.done}</Ui>{"已达成"}</Ui>{"\n      "}</Ui>
         {section(self ? '我负责的' : 'TA 负责的', owned.length, owned.length ? pagedGoals('owned', owned, { quick: self }) : <Ui as="div" className={"soft-empty"}>{icon('target')}<Ui as="span">{"所选月份暂无你能看到的负责目标。"}</Ui></Ui>, {
@@ -398,7 +419,7 @@ export default {
           }), '')}</Ui>, {
           id: 'p-reports'
         }) : ''}
-        {section('最近动态', null, s.eventsLoaded ? events.length ? <>{grouped(events)}{s.nextEvent ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"person-events-more"} disabled={!!s.loadingMoreEvents}>{icon('chevron-down')}{"看更早的动态"}</Ui> : null}</> : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{s.error ? `动态加载失败：${s.error}` : '所选月份的目标还没有相关动态。'}</Ui></Ui> : <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载…"}</Ui>, {
+        {section('最近动态', null, s.eventsLoaded ? events.length ? <>{grouped(events)}{s.nextEvent ? <Ui as="button" type={"button"} className={"btn ghost more-btn"} data-act={"person-events-more"} disabled={!!s.pendingHistory}>{icon('chevron-down')}{"看更早的动态"}</Ui> : null}</> : <Ui as="div" className={"soft-empty"}>{icon('messages-square')}<Ui as="span">{s.error ? `动态加载失败：${s.error}` : '所选月份的目标还没有相关动态。'}</Ui></Ui> : <Ui as="div" className={"loading"}>{icon('orbit')}{"正在加载…"}</Ui>, {
           id: 'p-feed'
         })}
       </>}
@@ -412,25 +433,6 @@ export default {
         ctx.refresh();
       }
     },
-    'person-events-more': async (el, e, ctx) => {
-      if (!s.nextEvent || s.loadingMoreEvents) return;
-      const state = s, id = s.id, month = s.month, token = ++s.token;
-      s.loadingMoreEvents = true;
-      ctx.refresh();
-      try {
-        const { items, next } = await get(`/api/events?person=${id}&limit=${EVENT_PAGE}&month=${encodeURIComponent(month)}&before=${encodeURIComponent(s.nextEvent)}`);
-        if (s !== state || !s.active || token !== s.token || month !== store.month) return;
-        const known = new Set(s.events.map(item => item.seq));
-        s.events = [...s.events, ...items.filter(item => !known.has(item.seq))];
-        s.nextEvent = next;
-      } catch (err) {
-        if (s === state && token === s.token) s.error = err.message;
-      } finally {
-        if (s === state && token === s.token) {
-          s.loadingMoreEvents = false;
-          ctx.refresh();
-        }
-      }
-    }
+    'person-events-more': (el, e, ctx) => loadEvents(ctx, { older: true })
   }
 };

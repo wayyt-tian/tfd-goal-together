@@ -81,9 +81,11 @@ function createGoalDomain(ctx) {
     return seq;
   }
   const currentSeq = () => db.context().seq;
-  async function touch(ids, seq) {
+  async function touch(ids, seq, createdIds = []) {
     const unique = [...new Set(ids)];
-    if (unique.length) await db.run('UPDATE goals SET seq=? WHERE id=ANY(?::text[])', seq, unique);
+    if (createdIds.length) {
+      await db.run('UPDATE goals SET seq=?, created_seq=CASE WHEN id=ANY(?::text[]) THEN ? ELSE created_seq END WHERE id=ANY(?::text[])', seq, createdIds, seq, unique);
+    } else if (unique.length) await db.run('UPDATE goals SET seq=? WHERE id=ANY(?::text[])', seq, unique);
     for (const id of unique) db.context().dirty.add(id);
   }
 
@@ -129,7 +131,7 @@ function createGoalDomain(ctx) {
       signals.delete(id);
       states.delete(id);
     }
-    for (const row of await db.many(`SELECT DISTINCT ON (goal_id) goal_id,signal,confidence,blocker,ask_uid,date,author_id FROM checkins WHERE voided_at IS NULL AND (signal IS NOT NULL OR confidence IS NOT NULL OR blocker <> '' OR ask_uid IS NOT NULL) AND date<=? ${changed ? 'AND goal_id=ANY(?::text[])' : ''} ORDER BY goal_id,created_at DESC,ordinal DESC`, t, ...(changed ? [changed] : []))) {
+    for (const row of await db.many(`SELECT DISTINCT ON (goal_id) goal_id,signal,confidence,blocker,ask_uid,date,author_id FROM checkins WHERE voided_at IS NULL AND (signal IS NOT NULL OR confidence IS NOT NULL OR blocker <> '' OR ask_uid IS NOT NULL) AND date<=? ${changed ? 'AND goal_id=ANY(?::text[])' : ''} ORDER BY goal_id,date DESC,created_at DESC,ordinal DESC`, t, ...(changed ? [changed] : []))) {
       if (row.signal) signals.set(row.goal_id, row.signal);
       states.set(row.goal_id, {
         signal: row.signal || null,
@@ -432,7 +434,7 @@ function createGoalDomain(ctx) {
       ownerId: goal.owner_id,
       memberIds: goal.members,
       orgIds: goal.orgIds,
-      alignId: goal.align_id,
+      alignId: goal.align_id && visibility(user).visible.has(goal.align_id) ? goal.align_id : null,
       createdBy: goal.created_by,
       createdAt: goal.created_at,
       updatedAt: goal.updated_at,
@@ -456,8 +458,25 @@ function createGoalDomain(ctx) {
     } = visibility(user);
     return [...visible.entries()].map(([id, mode]) => publicGoal(user, m.goals.get(id), m, mode));
   }
+  function myGoalsByCreation(user) {
+    const access = visibility(user);
+    if (access.byCreation) return access.byCreation;
+    const {goals} = model();
+    const byCreation = new Map();
+    for (const id of access.visible.keys()) {
+      const node = goals.get(id);
+      if (!node.created_seq || !isLinked(user, node)) continue;
+      if (!byCreation.has(node.created_seq)) byCreation.set(node.created_seq, []);
+      const ids = byCreation.get(node.created_seq);
+      if (node.parent_id) ids.push(id);
+      else ids.unshift(id);
+    }
+    access.byCreation = byCreation;
+    return byCreation;
+  }
   function publicEvent(user, row, cheerCounts, mine, reactions = new Map()) {
     const payload = JSON.parse(row.payload || '{}');
+    if (row.type === 'goal.created' && payload.reused === true) payload.myPlanIds = myGoalsByCreation(user).get(row.seq) || [];
     if (row.type === 'goal.updated' && payload.changes?.parentId) {
       const m = model();
       for (const [index, key] of [[0, 'fromParentTitle'], [1, 'toParentTitle']]) {
@@ -465,6 +484,12 @@ function createGoalDomain(ctx) {
         const related = id && m.goals.get(id);
         if (id && !(related && (user.role === 'owner' || canSee(user, related)))) payload[key] = null;
       }
+    }
+    if (row.type === 'goal.updated' && payload.changes?.alignId) {
+      const visible = visibility(user).visible;
+      const [before, after] = payload.changes.alignId;
+      if (after && !visible.has(after) || !after && !visible.has(before)) delete payload.changes.alignId;
+      else if (!visible.has(before)) payload.changes.alignId[0] = null;
     }
     const withdrawnComment = row.type === 'checkin.created' && payload.comment === true && payload.voided === true;
     if (withdrawnComment && row.actor_id !== user.id) {
@@ -527,13 +552,15 @@ function createGoalDomain(ctx) {
     if (before) { clauses.push('seq<?'); params.push(Number(before)); }
     if (after) { clauses.push('seq>?'); params.push(Number(after)); }
     const ownerFor = id => '(actor_id=? OR goal_id IN (SELECT id FROM goals WHERE owner_id=?) OR payload->\'ownerIds\' @> ?::jsonb)';
-    if (filter === 'mine') {
-      clauses.push('(actor_id=? OR goal_id IN (SELECT id FROM goals WHERE owner_id=?) OR goal_id IN (SELECT goal_id FROM goal_members WHERE user_id=?) OR payload->\'ownerIds\' @> ?::jsonb)');
-      params.push(user.id, user.id, user.id, JSON.stringify([user.id]));
-    }
-    if (filter === 'focus') {
-      clauses.push(`(actor_id=? OR goal_id IN (SELECT id FROM goals WHERE owner_id=?) OR goal_id IN (SELECT goal_id FROM goal_members WHERE user_id=?) OR payload->'ownerIds' @> ?::jsonb OR (type='checkin.created' AND (payload->>'signal'=ANY(?::text[]) OR payload->>'confidence'=ANY(?::text[]) OR COALESCE(payload->>'blocker','')<>'')) OR type=ANY(?::text[]))`);
-      params.push(user.id, user.id, user.id, JSON.stringify([user.id]), ['help', 'watch'], ['low', 'medium'], ['goal.achieved', 'goal.done']);
+    if (filter === 'mine' || filter === 'focus') {
+      const matches = [`actor_id=? OR goal_id IN (SELECT id FROM goals WHERE owner_id=?) OR goal_id IN (SELECT goal_id FROM goal_members WHERE user_id=?) OR payload->'ownerIds' @> ?::jsonb`,
+        `(type='goal.created' AND payload->>'reused'='true' AND seq=ANY(?::bigint[]))`];
+      params.push(user.id, user.id, user.id, JSON.stringify([user.id]), [...myGoalsByCreation(user).keys()]);
+      if (filter === 'focus') {
+        matches.push(`(type='checkin.created' AND (payload->>'signal'=ANY(?::text[]) OR payload->>'confidence'=ANY(?::text[]) OR COALESCE(payload->>'blocker','')<>'')) OR type=ANY(?::text[])`);
+        params.push(['help', 'watch'], ['low', 'medium'], ['goal.achieved', 'goal.done']);
+      }
+      clauses.push('(' + matches.join(' OR ') + ')');
     }
     if (filter === 'team') {
       clauses.push('(actor_id=ANY(?::integer[]) OR goal_id IN (SELECT id FROM goals WHERE owner_id=ANY(?::integer[])))');
@@ -774,8 +801,12 @@ function createGoalDomain(ctx) {
       notificationsUnread: await notificationUnread(user),
       reviewUpdates: []
     };
-    const orgChange = (await db.one("SELECT COUNT(*) AS n FROM events WHERE seq>? AND type IN ('org.changed','settings.changed')", since)).n > 0;
-    if (orgChange || seq - since > 500) return {
+    const access = seq - since > 500 ? {reload: true} : await db.one(`SELECT
+      bool_or(type IN ('org.changed','settings.changed')) AS reload,
+      bool_or(type IN ('goal.archived','member.left') OR
+        (type='goal.updated' AND jsonb_exists_any(payload->'changes', ARRAY['parentId','scope','ownerId','memberIds']))) AS reduced
+      FROM events WHERE seq>?`, since);
+    if (access.reload) return {
       seq,
       reload: true,
       notificationsUnread: await notificationUnread(user),
@@ -789,7 +820,9 @@ function createGoalDomain(ctx) {
     const goals = [],
       removed = [];
     for (const id of changed) {
-      if (visible.has(id)) goals.push(publicGoal(user, m.goals.get(id), m, visible.get(id)));else removed.push(id);
+      const goal = m.goals.get(id);
+      if (visible.has(id)) goals.push(publicGoal(user, goal, m, visible.get(id)));
+      else if (access.reduced && (!goal.created_seq || goal.created_seq <= since)) removed.push(id);
     }
     const events = (await eventsFor(user, {
       after: since,
@@ -897,7 +930,7 @@ function createGoalDomain(ctx) {
     } else {
       alignId = scope === 'personal' && !hasParent ? existing?.align_id || null : null;
     }
-    if (alignId) {
+    if (alignId && (body.alignId !== undefined || ownerId !== existing?.owner_id)) {
       requireCondition(scope === 'personal' && !hasParent, '只有最上层的自主目标可以挂靠到组织目标。');
       const align = m.goals.get(alignId);
       requireCondition(align && !align.archived_at && align.scope === 'company' && (canSee(user, align) || canSee(userById(ownerId), align)), '挂靠的组织目标不存在或你看不到它。');
@@ -922,6 +955,25 @@ function createGoalDomain(ctx) {
   }
 
   // ---------- 写操作 ----------
+  const { reuseGoal, relatedCycles } = require('./monthly-reuse.cjs').monthlyReuse({
+    db, requireCondition, now, userById, model, descendants, visibility, teamOf, canSee, canEditCore,
+    canAddChild, normalizeGoalInput, selectedMonthRange, goalInMonth, currentSeq, emitCreated, touch
+  });
+  function emitCreated(user, id, input, {parent = null, simulated = false, reused = false} = {}) {
+    return emit(user.id, 'goal.created', id, null, {
+      title: input.title,
+      kind: input.kind,
+      scope: input.scope,
+      target: input.target,
+      unit: input.unit,
+      alignMode: input.alignMode,
+      challengeLevel: input.challengeLevel,
+      parentTitle: parent?.title || null,
+      ownerIds: [input.ownerId, ...input.memberIds],
+      ...(reused ? {reused: true} : {}),
+      simulated
+    });
+  }
   async function createGoal(user, body) {
     const m = model();
     const id = typeof body.id === 'string' && /^[a-z0-9-]{8,64}$/i.test(body.id) ? body.id : 'g-' + crypto.randomUUID();
@@ -954,19 +1006,8 @@ function createGoalDomain(ctx) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, parent?.id || null, input.scope, input.kind, input.title, input.note, input.unit, input.target, input.alignMode, input.guardrail, input.challengeLevel, input.startDate, input.endDate, input.ownerId, JSON.stringify(input.orgIds), input.alignId, user.id, at, at, sort);
     const addMember = 'INSERT INTO goal_members(goal_id,user_id,added_by,added_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING';
     for (const memberId of input.memberIds) await db.run(addMember, id, memberId, user.id, at);
-    const seq = await emit(user.id, 'goal.created', id, null, {
-      title: input.title,
-      kind: input.kind,
-      scope: input.scope,
-      target: input.target,
-      unit: input.unit,
-      alignMode: input.alignMode,
-      challengeLevel: input.challengeLevel,
-      parentTitle: parent?.title || null,
-      ownerIds: [input.ownerId, ...input.memberIds],
-      simulated: Boolean(body.simulated)
-    });
-    await touch([id, ...(parent ? [parent.id, ...ancestors(m, parent).map(a => a.id)] : [])], seq);
+    const seq = await emitCreated(user, id, input, {parent, simulated: Boolean(body.simulated)});
+    await touch([id, ...(parent ? [parent.id, ...ancestors(m, parent).map(a => a.id)] : [])], seq, [id]);
     if (input.alignId) await touch([input.alignId], seq);
     return {
       id,
@@ -1039,7 +1080,7 @@ function createGoalDomain(ctx) {
       unit: parent.unit,
       childIds: ids
     });
-    await touch([...ids, parent.id, ...ancestors(m, parent).map(a => a.id)], seq);
+    await touch([...ids, parent.id, ...ancestors(m, parent).map(a => a.id)], seq, ids);
     return {
       ids,
       seq
@@ -1525,12 +1566,13 @@ function createGoalDomain(ctx) {
   async function periodSnapshot(user, targetUserId, { month = null } = {}) {
     const target = userById(Number(targetUserId));
     requireCondition(target, '成员不存在。', 404);
-    requireCondition(canAccessReview(user, target.id), '周期成果快照仅本人、汇报线上级与公司负责人可见。', 403);
-    const period = month || today().slice(0, 7);
+    requireCondition(canAccessReview(user, target.id), '周期成果快照仅本人、汇报线上级、所辖部门负责人和公司负责人可见。', 403);
+    const day = today();
+    const period = month || day.slice(0, 7);
     const range = selectedMonthRange(period);
     const m = model();
     const { visible } = visibility(user);
-    const inPeriod = [...m.goals.values()].filter(g => !g.archived_at && visible.has(g.id) && goalInMonth(g, range));
+    const inPeriod = [...m.goals.values()].filter(g => visible.get(g.id) === 'own' && isLinked(target, g) && goalInMonth(g, range));
     const serializeSnapGoal = g => {
       const st = m.stats.get(g.id);
       return {
@@ -1556,15 +1598,16 @@ function createGoalDomain(ctx) {
     const personalGoals = owned.filter(g => g.scope === 'personal' && (g.challenge_level || 'committed') !== 'stretch').map(serializeSnapGoal);
     const collabGoalsRaw = inPeriod.filter(g => g.members.includes(target.id));
     const allowedGoalIds = inPeriod.map(g => g.id);
-    let authoredRows = [];
-    if (allowedGoalIds.length) {
-      authoredRows = await db.many('SELECT id, goal_id, date, value, note, signal, confidence, blocker, created_at FROM checkins WHERE author_id=? AND voided_at IS NULL AND goal_id=ANY(?::text[]) ORDER BY created_at DESC', target.id, allowedGoalIds);
-    }
-    const recognitionRows = allowedGoalIds.length ? await db.many(`SELECT r.*, c.date, c.value, c.note AS checkin_note
-      FROM checkin_recognitions r
-      JOIN checkins c ON c.id=r.checkin_id
-      WHERE r.author_id=? AND c.voided_at IS NULL AND r.goal_id=ANY(?::text[])
-      ORDER BY r.created_at DESC`, target.id, allowedGoalIds) : [];
+    const authoredRows = allowedGoalIds.length ? await db.many(`SELECT c.goal_id, c.date, c.value, c.note AS checkin_note,
+        r.checkin_id, r.recognized_by, r.note, r.created_at
+      FROM checkins c
+      JOIN goals g ON g.id=c.goal_id
+      LEFT JOIN checkin_recognitions r ON r.checkin_id=c.id
+      WHERE c.author_id=? AND c.voided_at IS NULL AND c.goal_id=ANY(?::text[])
+        AND c.date BETWEEN ? AND ? AND c.date BETWEEN g.start_date AND g.end_date AND c.date<=?
+        AND (c.value IS NOT NULL OR c.signal IS NOT NULL OR c.confidence IS NOT NULL OR c.blocker <> '' OR c.ask_uid IS NOT NULL)
+      ORDER BY r.created_at DESC NULLS LAST`, target.id, allowedGoalIds, range[0], range[1], day) : [];
+    const recognitionRows = authoredRows.filter(row => row.checkin_id != null);
     const recByGoal = new Map();
     for (const r of recognitionRows) recByGoal.set(r.goal_id, (recByGoal.get(r.goal_id) || 0) + 1);
     const collaborations = collabGoalsRaw.map(g => {
@@ -1739,6 +1782,15 @@ function createGoalDomain(ctx) {
       next: rows.length ? rows[rows.length - 1].created_at : null
     };
   }
+  function rollupIdsFor(goal, tree) {
+    const ids = new Set();
+    if (goal.kind !== 'measure') return ids;
+    ids.add(goal.id);
+    for (const node of tree) {
+      if (ids.has(node.parent_id) && node.kind === 'measure' && node.unit === goal.unit && node.align_mode !== 'driver') ids.add(node.id);
+    }
+    return ids;
+  }
   async function goalDetail(user, goalId, { month = null } = {}) {
     const range = selectedMonthRange(month);
     const m = model();
@@ -1765,11 +1817,33 @@ function createGoalDomain(ctx) {
       });
       return contributions.get(id);
     };
-    const nodes = [goal, ...descendants(m, goal)].filter(node => goalInMonth(node, range));
+    const tree = [goal, ...descendants(m, goal)];
+    const nodes = tree.filter(node => goalInMonth(node, range));
     const shown = nodes.filter(node => visible.get(node.id) === 'own');
     const hiddenLeaves = nodes.filter(node => visible.get(node.id) !== 'own' && !(m.kids.get(node.id) || []).length).length;
-    const measureNodes = goal.kind === 'measure' ? shown.filter(node => node.kind === 'measure' && node.unit === goal.unit && (node.id === goal.id || (node.align_mode || 'rollup') !== 'driver')) : [];
+    const measured = goal.kind === 'measure';
+    const rollupIds = rollupIdsFor(goal, tree);
+    const measureNodes = shown.filter(node => rollupIds.has(node.id));
     const t = today();
+    const factIds = tree.filter(node => visible.get(node.id) === 'own' && (!measured || rollupIds.has(node.id))).map(node => node.id);
+    const validProgress = measured ? 'value IS NOT NULL' : "(value IS NOT NULL OR signal IS NOT NULL OR confidence IS NOT NULL OR blocker <> '' OR ask_uid IS NOT NULL)";
+    const rows = await db.many(`SELECT CASE WHEN date BETWEEN ? AND ? THEN to_char(date, 'YYYY-MM') END AS month,
+        SUM(value) AS value, COUNT(*) AS records
+      FROM checkins WHERE goal_id=ANY(?::text[]) AND voided_at IS NULL AND date<=? AND ${validProgress}
+      GROUP BY 1`, goal.start_date, goal.end_date, factIds, t);
+    const byMonth = new Map(rows.map(row => [row.month, row]));
+    const factsFor = key => {
+      const row = byMonth.get(key);
+      return { value: measured ? round4(row?.value ?? 0) : null, records: row?.records ?? 0 };
+    };
+    const monthlyFacts = [];
+    const cursor = new Date(goal.start_date);
+    cursor.setUTCDate(1);
+    while (cursor <= Date.parse(goal.end_date)) {
+      const month = cursor.toISOString().slice(0, 7);
+      monthlyFacts.push({ month, ...factsFor(month) });
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    }
     if (measureNodes.length) {
       const marks = measureNodes.map(() => '?').join(',');
       for (const row of await db.many(`SELECT author_id, SUM(value) AS v, MAX(date) AS last_date FROM checkins WHERE voided_at IS NULL AND value IS NOT NULL AND date<=? AND goal_id IN (${marks}) GROUP BY author_id`, t, ...measureNodes.map(n => n.id))) {
@@ -1798,6 +1872,10 @@ function createGoalDomain(ctx) {
     const aligned = [...m.goals.values()].filter(g => g.align_id === goal.id && !g.archived_at && canSee(user, g) && goalInMonth(g, range)).map(g => g.id);
     return {
       goal: publicGoal(user, goal, m, visible.get(goal.id)),
+      relatedCycles: await relatedCycles(user, goal),
+      monthlyFacts,
+      outsidePeriod: factsFor(null),
+      monthlyFactsPartial: visible.get(goal.id) !== 'own',
       contributions: [...contributions.values()].map(c => ({
         ...c,
         value: round4(c.value),
@@ -1950,6 +2028,7 @@ function createGoalDomain(ctx) {
     readNotification,
     setReaction,
     createGoal,
+    reuseGoal,
     splitGoal,
     updateGoal,
     joinGoal,
@@ -1961,6 +2040,10 @@ function createGoalDomain(ctx) {
     voidCheckin,
     rewriteCheckin,
     recognizeCheckin,
+    personResults: require('./person-results.cjs').createPersonResults({
+      db, requireCondition, userById, allDepartments, canAccessReview, selectedMonthRange, today,
+      model, visibility, isLinked, goalInMonth, descendants, rollupIdsFor, round4
+    }),
     periodSnapshot,
     savePeriodReview,
     myCheckins,

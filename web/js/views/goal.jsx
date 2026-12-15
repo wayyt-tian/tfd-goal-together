@@ -1,3 +1,7 @@
+import { CycleFacts } from '../cycle-facts.jsx';
+import { canReuse } from '../reuse.jsx';
+import { spansMonths } from '../period.js';
+import { setPageQuery } from '../page-state.js';
 import { Ui, joinNodes } from "../react-runtime.jsx";
 // 目标页：一页讲清楚“这个目标是什么、护栏与挑战属性是什么、同单位拆解与异构先导驱动进展如何”。
 import { get, getEventHead } from "../api.js";
@@ -16,6 +20,7 @@ function fresh(id) {
     month: store.month,
     detail: null,
     detailError: null,
+    detailToken: 0,
     events: [],
     next: null,
     eventsLoaded: false,
@@ -34,15 +39,16 @@ function fresh(id) {
 async function loadDetail() {
   const state = s;
   const id = s.id;
+  const token = ++state.detailToken;
   const month = s.month;
   try {
     const detail = await get('/api/goals/' + encodeURIComponent(id) + '?month=' + month);
-    if (s === state && store.month === month) {
+    if (s === state && token === state.detailToken && store.month === month) {
       s.detail = detail;
       s.detailError = null;
     }
   } catch (error) {
-    if (s === state && store.month === month) s.detailError = error;
+    if (s === state && token === state.detailToken && store.month === month) s.detailError = error;
   }
 }
 async function loadEvents() {
@@ -123,10 +129,10 @@ function headline(g) {
 }
 function actionBar(g) {
   const st = g.stat;
-  const canRecord = g.perms.checkin && !(g.kind === 'action' && st.childCount) && !g.doneAt && (g.kind === 'measure' || st.status !== 'done');
+  const canRecord = g.perms.checkin && (g.kind !== 'measure' || g.startDate <= store.today) && !(g.kind === 'action' && st.childCount) && !g.doneAt && (g.kind === 'measure' || st.status !== 'done');
   const canSplit = g.perms.child && (g.ownerId === store.me.id || g.perms.core);
   const menu = [g.perms.edit ? <Ui as="button" type={"button"} data-act={"edit"} data-id={esc(g.id)}>{icon('pencil')}{"编辑目标"}</Ui> : '', g.perms.core ? <Ui as="button" type={"button"} data-act={"move-goal"} data-id={esc(g.id)}>{icon('folder-tree')}{"调整上级路径"}</Ui> : '', g.kind === 'action' && !st.childCount && !g.doneAt && g.perms.checkin ? <Ui as="button" type={"button"} data-act={"mark-done"} data-id={esc(g.id)}>{icon('circle-check')}{"标记完成"}</Ui> : '', g.doneAt && (g.perms.checkin || g.perms.edit) ? <Ui as="button" type={"button"} data-act={"reopen"} data-id={esc(g.id)}>{icon('rotate-ccw')}{"重新打开"}</Ui> : '', g.perms.join && g.memberIds.includes(store.me.id) ? <Ui as="button" type={"button"} data-act={"join"} data-id={esc(g.id)}>{icon('log-out')}{"退出协作"}</Ui> : ''].filter(Boolean);
-  return <Ui as="div" className={"actions"}>{"\n    "}{canRecord ? <Ui as="button" type={"button"} className={"btn primary"} data-act={"checkin"} data-id={esc(g.id)}>{icon('pencil')}{"记一笔"}</Ui> : ''}{"\n    "}{g.perms.join && !g.memberIds.includes(store.me.id) ? <Ui as="button" type={"button"} className={`btn ${canRecord ? 'soft' : 'primary'}`} data-act={"join"} data-id={esc(g.id)}>{icon('hand-heart')}{"加入协作"}</Ui> : ''}{"\n    "}{g.perms.child ? <Ui as="details" className={"menu split-menu"} data-keep={""}><Ui as="summary" className={"btn soft"}>{icon('git-fork')}{"往下拆"}{icon('chevron-down', 'caret')}</Ui><Ui as="div" className={"menu-pop"}>{"\n        "}{canSplit ? <Ui as="button" type={"button"} data-act={"split"} data-id={esc(g.id)}>{icon('users')}<Ui as="span"><Ui as="b">{"拆给成员"}</Ui><Ui as="small">{g.kind === 'measure' ? '一次分好每个人的同单位份额' : '每人一项'}</Ui></Ui></Ui> : ''}{"\n        "}<Ui as="button" type={"button"} data-act={"new-goal"} data-parent={esc(g.id)}>{icon('route')}<Ui as="span"><Ui as="b">{"添加支撑指标 / 关键动作"}</Ui><Ui as="small">{"如转化率、新客数等过程指标或待办动作"}</Ui></Ui></Ui></Ui></Ui> : ''}{"\n    "}<Ui as="button" type={"button"} className={"btn ghost"} data-act={"comment"} data-id={esc(g.id)}>{icon('message-circle')}{"说一句"}</Ui>{"\n    "}{menu.length ? <Ui as="details" className={"menu more-menu"} data-keep={""}><Ui as="summary" className={"btn ghost icon-only"} aria-label={"更多操作"}>{icon('ellipsis')}</Ui><Ui as="div" className={"menu-pop right"}>{joinNodes(menu, '')}</Ui></Ui> : ''}{"\n  "}</Ui>;
+  return <Ui as="div" className={"actions"}>{"\n    "}{canRecord ? <Ui as="button" type={"button"} className={"btn primary"} data-act={"checkin"} data-id={esc(g.id)}>{icon('pencil')}{"记一笔"}</Ui> : ''}{"\n    "}{g.perms.join && !g.memberIds.includes(store.me.id) ? <Ui as="button" type={"button"} className={`btn ${canRecord ? 'soft' : 'primary'}`} data-act={"join"} data-id={esc(g.id)}>{icon('hand-heart')}{"加入协作"}</Ui> : ''}{"\n    "}{g.perms.child ? <Ui as="details" className={"menu split-menu"} data-keep={""}><Ui as="summary" className={"btn soft"}>{icon('git-fork')}{"往下拆"}{icon('chevron-down', 'caret')}</Ui><Ui as="div" className={"menu-pop"}>{"\n        "}{canSplit ? <Ui as="button" type={"button"} data-act={"split"} data-id={esc(g.id)}>{icon('users')}<Ui as="span"><Ui as="b">{"拆给成员"}</Ui><Ui as="small">{g.kind === 'measure' ? '一次分好每个人的同单位份额' : '每人一项'}</Ui></Ui></Ui> : ''}{"\n        "}<Ui as="button" type={"button"} data-act={"new-goal"} data-parent={esc(g.id)}>{icon('route')}<Ui as="span"><Ui as="b">{"添加支撑指标 / 关键动作"}</Ui><Ui as="small">{"如转化率、新客数等过程指标或待办动作"}</Ui></Ui></Ui></Ui></Ui> : ''}{"\n    "}<Ui as="button" type={"button"} className={"btn ghost"} data-act={"comment"} data-id={esc(g.id)}>{icon('message-circle')}{"说一句"}</Ui>{"\n    "}{canReuse(g) && <Ui as="button" type="button" className="btn ghost" data-act="reuse-goal" data-id={g.id}>{icon('calendar-days')}复用到新月份</Ui>}{menu.length ? <Ui as="details" className={"menu more-menu"} data-keep={""}><Ui as="summary" className={"btn ghost icon-only"} aria-label={"更多操作"}>{icon('ellipsis')}</Ui><Ui as="div" className={"menu-pop right"}>{joinNodes(menu, '')}</Ui></Ui> : ''}{"\n  "}</Ui>;
 }
 function pathTab(g) {
   const st = g.stat;
@@ -135,7 +141,7 @@ function pathTab(g) {
   const rollupKids = g.kind === 'measure' ? kids.filter(k => k.kind === 'measure' && k.unit === g.unit && k.alignMode !== 'driver') : kids;
   const driverKids = g.kind === 'measure' ? kids.filter(k => !(k.kind === 'measure' && k.unit === g.unit && k.alignMode !== 'driver')) : kids.filter(k => k.alignMode === 'driver');
   const gapHint = g.kind === 'measure' && g.target > 0 && rollupKids.length ? st.gap > 1e-6 ? <Ui as="div" className={"gap-hint"}>{icon('git-fork')}<Ui as="span">{"已分担 "}<Ui as="b">{num(st.assigned)}</Ui>{" / "}{num(g.target)}{" "}{esc(g.unit)}{"，还有 "}<Ui as="b">{num(st.gap)}</Ui>{" "}{esc(g.unit)}{" 待拆解。"}</Ui>{g.perms.child && (g.ownerId === store.me.id || g.perms.core) ? <Ui as="button" type={"button"} className={"btn soft sm"} data-act={"split"} data-id={esc(g.id)}>{"拆给成员"}</Ui> : ''}</Ui> : st.gap < -1e-6 ? <Ui as="div" className={"gap-hint over"}>{icon('rocket')}<Ui as="span">{"下一层合计 "}{num(st.assigned)}{" "}{esc(g.unit)}{"，比目标多了 "}{num(-st.gap)}{"，留出了冲刺空间。"}</Ui></Ui> : '' : '';
-  const driverHint = driverKids.length ? <Ui as="div" className={"driver-hint"}>{icon('compass')}<Ui as="span">{"另有 "}<Ui as="b">{driverKids.length}</Ui>{" 项过程支撑"}{st.driverCompletion !== null ? <>{"（平均完成 "}<Ui as="b">{pct(st.driverCompletion)}</Ui>{"）"}</> : ''}{"，单独看完成率，不计入上方"}{esc(g.unit)}{"总额。"}</Ui></Ui> : '';
+  const driverHint = g.kind === 'measure' && driverKids.length ? <Ui as="div" className={"driver-hint"}>{icon('compass')}<Ui as="span">{"另有 "}<Ui as="b">{driverKids.length}</Ui>{" 项过程支撑"}{st.driverCompletion !== null ? <>{"（平均完成 "}<Ui as="b">{pct(st.driverCompletion)}</Ui>{"）"}</> : ''}{"，单独看完成率，不计入上方"}{esc(g.unit)}{"总额。"}</Ui></Ui> : '';
   if (!kids.length) {
     if (children(g.id).length) return <Ui as="div" className="soft-empty">{icon('calendar')}<Ui as="span">所选月份没有拆解路径，可以切换月份查看。</Ui></Ui>;
     return <>{hidden ? <Ui as="p" className={"scope-note"}>{icon('eye-off')}{"下面有 "}{hidden}{" 项属于其他团队，你看不到细节，但它们的进展已计入上面的总数。"}</Ui> : ''}{"\n      "}<Ui as="div" className={"leaf-empty"}>{icon('corner-down-right')}<Ui as="div"><Ui as="b">{hidden ? '你能看到的拆解就到这里了' : '这是一条末端路径'}</Ui><Ui as="p">{g.perms.checkin ? '进展直接记在这里就好。' : '进展由负责人和协作者记录。'}{g.perms.child ? '需要分担数字或补充过程支撑动作时，可继续往下拆。' : ''}</Ui>{"\n      "}{g.perms.child ? <Ui as="div" className={"row-btns"}>{g.ownerId === store.me.id || g.perms.core ? <Ui as="button" type={"button"} className={"btn soft sm"} data-act={"split"} data-id={esc(g.id)}>{icon('users')}{"拆给成员"}</Ui> : ''}<Ui as="button" type={"button"} className={"btn ghost sm"} data-act={"new-goal"} data-parent={esc(g.id)}>{icon('route')}{"添加支撑指标/动作"}</Ui></Ui> : ''}</Ui></Ui>{"\n      "}{feedList(g, {
@@ -159,16 +165,17 @@ function alignedBlock() {
       })), '')}</Ui></Ui>;
 }
 function peopleTab(g) {
+  if (s.detailError) return null;
   if (!s.detail) return <Ui as="div" className={"loading"}>{icon('orbit')}{"正在整理成员贡献…"}</Ui>;
   const list = s.detail.contributions;
-  if (!list.length) return <Ui as="div" className={"soft-empty"}>{icon('users')}<Ui as="span">{"还没有成员参与。"}</Ui></Ui>;
+  if (!list.length) return <Ui as="div" className={"soft-empty"}>{icon('users')}<Ui as="span">{"所选月份暂无可见的成员贡献明细。"}</Ui></Ui>;
   const measure = g.kind === 'measure';
   const maxValue = Math.max(...list.map(c => Math.max(c.value, c.target)), 1e-9);
-  return <><Ui as="p" className={"muted small"}>{measure ? `贡献 = 每个人亲手记下的同单位进展（${esc(g.unit)}）；份额 = 分给 TA 的目标值。` : ''}{"共 "}{list.length}{" 人在这条路径上。"}{s.detail.hiddenLeaves ? `另有 ${s.detail.hiddenLeaves} 项属于其他团队，未列出成员。` : ''}</Ui>{"\n  "}<Ui as="div" className={"people"}>{joinNodes(list.map(c => {
+  return <><Ui as="p" className={"muted small"}>{measure ? `贡献 = 所选月份内目标的全周期个人进展，仅计入逐层汇总的同单位数字（${esc(g.unit)}）；份额 = 分给 TA 的目标值。` : ''}{"所选月可见 "}{list.length}{" 位成员的进展、份额或末端分工。"}{s.detail.hiddenLeaves ? `另有 ${s.detail.hiddenLeaves} 项属于其他团队，未列出成员。` : ''}</Ui>{"\n  "}<Ui as="div" className={"people"}>{joinNodes(list.map(c => {
         const p = person(c.userId);
         const share = measure && c.target > 0 ? c.value / c.target : null;
         return <Ui as="a" className={"person-row"} href={`#/p/${c.userId}`} data-key={`pc-${c.userId}`} key={`pc-${c.userId}`}>{"\n      "}{avatar(c.userId, 'md')}{"\n      "}<Ui as="span" className={"pr-main"}><Ui as="b">{esc(p.name)}{c.userId === store.me.id ? <Ui as="em">{"我"}</Ui> : ''}</Ui><Ui as="small">{esc(p.title || '')}{p.title ? ' · ' : ''}{esc(p.dept)}</Ui>{"\n        "}{measure ? <Ui as="span" className={"contrib"}><Ui as="i" style={{
-                "width": `${Math.min(100, c.value / maxValue * 100).toFixed(1)}%`
+                "width": `${Math.max(0, Math.min(100, c.value / maxValue * 100)).toFixed(1)}%`
               }} />{c.target > 0 ? <Ui as="b" className={"share-mark"} style={{
                 "left": `${Math.min(100, c.target / maxValue * 100).toFixed(1)}%`
               }} /> : ''}</Ui> : ''}</Ui>{"\n      "}<Ui as="span" className={"pr-num"}>{measure ? <><Ui as="b">{num(c.value)}</Ui><Ui as="small">{c.target > 0 ? `/ 份额 ${num(c.target)}${share !== null ? ` · ${pct(share)}` : ''}` : esc(g.unit)}</Ui></> : ''}{"\n        "}<Ui as="span" className={"pr-flags"}>{c.goals ? <Ui as="span" className={"muted"}>{c.goals}{" 项"}</Ui> : ''}{c.risk ? <Ui as="span" className={"chip tone-risk sm"}>{c.risk}{" 落后"}</Ui> : ''}{c.help ? <Ui as="span" className={"chip tone-help sm"}>{icon('life-buoy')}{c.help}</Ui> : ''}{c.stale ? <Ui as="span" className={"chip tone-quiet sm"}>{icon('clock')}{c.stale}</Ui> : ''}</Ui>{"\n        "}<Ui as="small" className={"muted"}>{lastText(c.lastDate)}</Ui></Ui>{"\n    "}</Ui>;
@@ -195,6 +202,8 @@ export default {
       clearTimeout(s.timer);
       s = fresh(params.id);
     }
+    s.mode = params.query?.mode === 'all' ? 'all' : 'next';
+    s.filter = ['care','done'].includes(params.query?.filter) ? params.query.filter : 'all';
     s.focusedSeq = /^\d+$/.test(params.query?.event || '') ? Number(params.query.event) : null;
     s.loadedSeq = store.seq;
     Promise.all([loadDetail(), loadEvents()]).then(() => ctx.refresh());
@@ -204,7 +213,14 @@ export default {
     s = fresh(null);
   },
   onStore(kind, params, ctx) {
-    if (kind === 'load') return refreshSoon(ctx);
+    if (kind === 'load' || (kind === 'delta' && store.removedGoalIds?.length)) {
+      s.detail = null;
+      s.events = s.events.filter(event => getGoal(event.goalId));
+      if (s.focusedEvent && !getGoal(s.focusedEvent.goalId)) s.focusedEvent = null;
+      s.detailToken++;
+      s.loadedSeq = store.seq;
+      return refreshSoon(ctx);
+    }
     if (kind === 'delta' && store.seq > s.loadedSeq) {
       const at = store.recent.get(params.id);
       const inTree = id => id === params.id || ancestors(getGoal(id)).some(a => a.id === params.id);
@@ -212,7 +228,8 @@ export default {
       const bySeq = new Map(updates.map(event => [event.seq, event]));
       s.events = s.events.map(event => bySeq.get(event.seq) || event);
       if (s.focusedEvent && bySeq.has(s.focusedEvent.seq)) s.focusedEvent = bySeq.get(s.focusedEvent.seq);
-      if (at && Date.now() - at < 2000 || updates.some(e => inTree(e.goalId))) {
+      const linksChanged = !getGoal(params.id)?.parentId && updates.some(e => ['goal.created','goal.restored','goal.updated','member.joined'].includes(e.type) && !getGoal(e.goalId)?.parentId);
+      if (at && Date.now() - at < 2000 || linksChanged || updates.some(e => inTree(e.goalId))) {
         s.loadedSeq = store.seq;
         refreshSoon(ctx);
       }
@@ -228,21 +245,27 @@ export default {
       })}</Ui>;
     const st = g.stat;
     const parent = g.parentId ? getGoal(g.parentId) : null;
-    const tab = params.tab || (st.childCount || g.hiddenChildren ? 'path' : 'feed');
+    const tab = ['path','feed','people'].includes(params.tab) ? params.tab : (st.childCount || g.hiddenChildren ? 'path' : 'feed');
     const peopleCount = s.detail?.contributions?.length ?? st.people;
     const scopeChip = g.scope === 'personal' ? <Ui as="span" className={"chip tone-new sm"}>{icon('sprout')}{"自主目标"}{!g.parentId && g.alignId && getGoal(g.alignId) ? ` · 挂靠「${esc(getGoal(g.alignId).title)}」` : ''}</Ui> : !g.parentId ? <Ui as="span" className={"chip tone-brand sm"}>{icon('crown')}{"公司目标"}</Ui> : '';
-    return <Ui as="div" className={"page goal-page"}>{"\n      "}{breadcrumb(g)}{"\n      "}<Ui as="section" className={`goal-head tone-${st.status}`} data-key={`gh-${esc(g.id)}`} key={`gh-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n        "}<Ui as="div" className={"gh-main"}>{"\n          "}<Ui as="div" className={"gh-tags"}>{scopeChip}{alignModeChip(g, parent, { small: true })}{challengeChip(g, { small: true, showCommitted: g.scope === 'company' })}<Ui as="span" className={"chip tone-muted sm"}>{icon(g.kind === 'action' ? 'square-check-big' : 'target')}{kindLabel(g)}</Ui>{statusChip(st)}{confidenceChip(st, { small: false })}{flags(st)}{g.context ? <Ui as="span" className={"chip tone-quiet sm"}>{icon('eye')}{"上层目标，仅供了解方向"}</Ui> : ''}</Ui>{"\n          "}<Ui as="h1">{esc(g.title)}</Ui>{"\n          "}{headline(g)}{"\n          "}{bar(st, {
+    return <Ui as="div" className={"page goal-page"}>{"\n      "}{breadcrumb(g)}{"\n      "}<Ui as="section" className={`goal-head tone-${st.status}`} data-key={`gh-${esc(g.id)}`} key={`gh-${esc(g.id)}`} {...flashAttr(g.id)}>{"\n        "}<Ui as="div" className={"gh-main"}>{"\n          "}<Ui as="div" className={"gh-tags"}>{scopeChip}{spansMonths(g) && <span className="chip tone-info sm">{icon('calendar')}跨月 · 全周期累计</span>}{alignModeChip(g, parent, { small: true })}{challengeChip(g, { small: true, showCommitted: g.scope === 'company' })}<Ui as="span" className={"chip tone-muted sm"}>{icon(g.kind === 'action' ? 'square-check-big' : 'target')}{kindLabel(g)}</Ui>{statusChip(st)}{confidenceChip(st, { small: false })}{flags(st)}{g.context ? <Ui as="span" className={"chip tone-quiet sm"}>{icon('eye')}{"上层目标，仅供了解方向"}</Ui> : ''}</Ui>{"\n          "}<Ui as="h1">{esc(g.title)}</Ui>{"\n          "}{headline(g)}{"\n          "}{bar(st, {
             size: 'lg'
-          })}{"\n          "}{g.guardrail ? <Ui as="p" className={"gh-guardrail"}>{icon('flag')}<Ui as="b">{"护栏要求："}</Ui>{esc(g.guardrail)}</Ui> : ''}{"\n          "}{st.blocker && st.status !== 'done' ? <Ui as="div" className={"gh-blocker"}>{icon('life-buoy')}<Ui as="span"><Ui as="b">{"当前阻碍："}</Ui>{esc(st.blocker)}{st.askUserId ? `（正在请求 ${esc(person(st.askUserId).name)} 协助）` : ''}</Ui></Ui> : ''}{"\n          "}{g.note ? <Ui as="p" className={"gh-note"}>{icon('info')}{esc(g.note)}</Ui> : ''}{"\n        "}</Ui>{"\n        "}<Ui as="div" className={"gh-side"}>{ring(st, 112)}<Ui as="div" className={"gh-facts"}>{"\n          "}{st.childCount ? <Ui as="span"><Ui as="b">{st.childCount}</Ui>{"条路径"}</Ui> : ''}{"\n          "}<Ui as="span"><Ui as="b">{st.people}</Ui>{"人参与"}</Ui>{"\n          "}<Ui as="span"><Ui as="b">{st.lastDate ? (d => d <= 0 ? '今天' : d === 1 ? '昨天' : `${d} 天前`)(daysSince(st.lastDate)) : '—'}</Ui>{"最近进展"}</Ui>{"\n        "}</Ui></Ui>{"\n        "}{roles(g)}{"\n        "}{actionBar(g)}{"\n      "}</Ui>{"\n      "}<Ui as="nav" className={"tabs"} role={"tablist"} aria-label={"目标详情"}>{"\n        "}<Ui as="a" role={"tab"} href={`#/g/${esc(g.id)}/path`} className={tab === 'path' ? 'on' : ''} aria-selected={tab === 'path'}>{icon('git-fork')}{"拆解路径"}{st.childCount ? <Ui as="small">{st.childCount}</Ui> : ''}</Ui>{"\n        "}<Ui as="a" role={"tab"} href={`#/g/${esc(g.id)}/people`} className={tab === 'people' ? 'on' : ''} aria-selected={tab === 'people'}>{icon('users')}{"成员"}<Ui as="small">{peopleCount}</Ui></Ui>{"\n        "}<Ui as="a" role={"tab"} href={`#/g/${esc(g.id)}/feed`} className={tab === 'feed' ? 'on' : ''} aria-selected={tab === 'feed'}>{icon('activity')}{"动态"}{s.events.some(e => e.fresh && Date.now() - e.fresh < 8000) ? <Ui as="i" className={"new-dot"} /> : ''}</Ui>{"\n      "}</Ui>{"\n      "}<Ui as="div" className={"tab-body"} data-key={`tab-${tab}`} key={`tab-${tab}`}>{tab === 'people' ? peopleTab(g) : tab === 'feed' ? feedTab(g) : pathTab(g)}</Ui>{"\n    "}</Ui>;
+          })}{"\n          "}{g.guardrail ? <Ui as="p" className={"gh-guardrail"}>{icon('flag')}<Ui as="b">{"护栏要求："}</Ui>{esc(g.guardrail)}</Ui> : ''}{"\n          "}{st.blocker && st.status !== 'done' ? <Ui as="div" className={"gh-blocker"}>{icon('life-buoy')}<Ui as="span"><Ui as="b">{"当前阻碍："}</Ui>{esc(st.blocker)}{st.askUserId ? `（正在请求 ${esc(person(st.askUserId).name)} 协助）` : ''}</Ui></Ui> : ''}{"\n          "}{g.note ? <Ui as="p" className={"gh-note"}>{icon('info')}{esc(g.note)}</Ui> : ''}{"\n        "}</Ui>{"\n        "}<Ui as="div" className={"gh-side"}>{ring(st, 112)}<Ui as="div" className={"gh-facts"}>{"\n          "}{st.childCount ? <Ui as="span"><Ui as="b">{st.childCount}</Ui>{"条路径"}</Ui> : ''}{"\n          "}<Ui as="span"><Ui as="b">{st.people}</Ui>{"人参与"}</Ui>{"\n          "}<Ui as="span"><Ui as="b">{st.lastDate ? (d => d <= 0 ? '今天' : d === 1 ? '昨天' : `${d} 天前`)(daysSince(st.lastDate)) : '—'}</Ui>{"最近进展"}</Ui>{"\n        "}</Ui></Ui>{"\n        "}{roles(g)}<CycleFacts key={g.id} current={g} detail={s.detail} failed={s.detailError} tab={tab} />{"\n        "}{actionBar(g)}{"\n      "}</Ui>{"\n      "}<Ui as="nav" className={"tabs"} role={"tablist"} aria-label={"目标详情"}>{"\n        "}<Ui as="a" role={"tab"} href={`#/g/${esc(g.id)}/path`} className={tab === 'path' ? 'on' : ''} aria-selected={tab === 'path'}>{icon('git-fork')}{"拆解路径"}{st.childCount ? <Ui as="small">{st.childCount}</Ui> : ''}</Ui>{"\n        "}<Ui as="a" role={"tab"} href={`#/g/${esc(g.id)}/people`} className={tab === 'people' ? 'on' : ''} aria-selected={tab === 'people'}>{icon('users')}{"成员贡献"}<Ui as="small">{peopleCount}</Ui></Ui>{"\n        "}<Ui as="a" role={"tab"} href={`#/g/${esc(g.id)}/feed`} className={tab === 'feed' ? 'on' : ''} aria-selected={tab === 'feed'}>{icon('activity')}{"动态"}{s.events.some(e => e.fresh && Date.now() - e.fresh < 8000) ? <Ui as="i" className={"new-dot"} /> : ''}</Ui>{"\n      "}</Ui>{"\n      "}<Ui as="div" className={"tab-body"} data-key={`tab-${tab}`} key={`tab-${tab}`}>{tab === 'people' ? peopleTab(g) : tab === 'feed' ? feedTab(g) : pathTab(g)}</Ui>{"\n    "}</Ui>;
   },
   actions: {
+    'retry-detail': async (el, e, ctx) => {
+      await loadDetail();
+      ctx.refresh();
+    },
     filter: (el, e, ctx) => {
       s.filter = el.dataset.filter;
+      setPageQuery({filter:s.filter === 'all' ? null : s.filter});
       s.limit = PAGE;
       ctx.refresh();
     },
     mode: (el, e, ctx) => {
       s.mode = el.dataset.mode;
+      setPageQuery({mode:s.mode === 'all' ? 'all' : null});
       ctx.refresh();
     },
     'more-rows': (el, e, ctx) => {
