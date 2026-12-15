@@ -214,8 +214,8 @@
     },
     {
       "path": "docs/07_已知问题与迭代路线.md",
-      "bytes": 7777,
-      "sha256": "6f38f82929e92b9f33f05bdfb2c3e1984886d65775d71302747f1943e8f6d4d8"
+      "bytes": 7812,
+      "sha256": "a0e538e3afdbacd462a8bf1b88d9a69a858302bad1a778f9d31f39ccd3915453"
     },
     {
       "path": "docs/08_设计与品牌规范.md",
@@ -254,8 +254,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 10216,
-      "sha256": "8886b694390d1dcd687bb19ad95e276a67c43d6570009b1dede12a7f2a119a08"
+      "bytes": 11808,
+      "sha256": "b53c6c3dcc9524e355d08a5525a30d7529b433e0b1a464ba5d063c6085631672"
     },
     {
       "path": "docs/16_统一身份与局域网.md",
