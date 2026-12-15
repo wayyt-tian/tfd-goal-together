@@ -524,8 +524,8 @@
     },
     {
       "path": "docs/validation/cycles-20261215/verification.md",
-      "bytes": 4129,
-      "sha256": "154ba9c8efb77ce19a95562f9dc2fe6ae0d6ef6ca9b50a37a2f0aaf817ca3e86"
+      "bytes": 4228,
+      "sha256": "0dc7331f1aa2d48a2d42ec4cee3bd7ce6ace912afc1f6cbe5b6abeb9dd9dd9b0"
     },
     {
       "path": "docs/validation/directory-release-20261202/join-pending-1366.png",
@@ -1039,8 +1039,8 @@
     },
     {
       "path": "src/lib/goals.cjs",
-      "bytes": 107628,
-      "sha256": "cc79a68e7cbb79073b4a825055460de487682fd11fdf95bc160dd0cbebee0a34"
+      "bytes": 107612,
+      "sha256": "b2d4d2d2ac763b8bcceb7e21c62d6f3d5a80898c61634c09668bd4ff46138a46"
     },
     {
       "path": "src/lib/management.cjs",
@@ -1249,8 +1249,8 @@
     },
     {
       "path": "tests/test-period-facts.cjs",
-      "bytes": 8961,
-      "sha256": "89af2c0b2a600eebc5fbb0144223ee5f73d72aaee7d27012b75c51fbe0197085"
+      "bytes": 9075,
+      "sha256": "10aaed8b627cfa5dcba250cfaa67401e1fef439fbd206c35b3cf41338f93df5c"
     },
     {
       "path": "tests/test-person-results.cjs",
