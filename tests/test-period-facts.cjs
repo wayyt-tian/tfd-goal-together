@@ -94,9 +94,10 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
         assert.deepEqual(member.outsidePeriod, { value: 0, records: 0 });
         assert.equal(member.goal.stat.value, (await detail(root)).goal.stat.value);
       }],
-      ['回填上个月的信心不会覆盖本月求助，撤回、恢复和同日更新均按有效业务日取最新状态', async () => {
+      ['上月补记不覆盖本月求助，时钟回拨、撤回和恢复时仍按业务日和同日写入顺序取状态', async () => {
         const id = await create('虚构协同交付', { scope: 'company', endDate: '2028-03-31', memberIds: [memberId] });
         const latest = await add(id, '2028-03-12', { confidence: 'low', blocker: '虚构待协助', askUserId: memberId });
+        await server.database.run("UPDATE checkins SET created_at=created_at+INTERVAL '1 hour' WHERE id=?", latest);
         await add(id, '2028-02-29', { confidence: 'high', value: 4 });
         const check = async (date, confidence, blocked) => {
           const { stat } = (await detail(id)).goal;

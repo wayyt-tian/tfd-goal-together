@@ -131,7 +131,7 @@ function createGoalDomain(ctx) {
       signals.delete(id);
       states.delete(id);
     }
-    for (const row of await db.many(`SELECT DISTINCT ON (goal_id) goal_id,signal,confidence,blocker,ask_uid,date,author_id FROM checkins WHERE voided_at IS NULL AND (signal IS NOT NULL OR confidence IS NOT NULL OR blocker <> '' OR ask_uid IS NOT NULL) AND date<=? ${changed ? 'AND goal_id=ANY(?::text[])' : ''} ORDER BY goal_id,date DESC,created_at DESC,ordinal DESC`, t, ...(changed ? [changed] : []))) {
+    for (const row of await db.many(`SELECT DISTINCT ON (goal_id) goal_id,signal,confidence,blocker,ask_uid,date,author_id FROM checkins WHERE voided_at IS NULL AND (signal IS NOT NULL OR confidence IS NOT NULL OR blocker <> '' OR ask_uid IS NOT NULL) AND date<=? ${changed ? 'AND goal_id=ANY(?::text[])' : ''} ORDER BY goal_id,date DESC,ordinal DESC`, t, ...(changed ? [changed] : []))) {
       if (row.signal) signals.set(row.goal_id, row.signal);
       states.set(row.goal_id, {
         signal: row.signal || null,
