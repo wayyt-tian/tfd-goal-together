@@ -254,8 +254,8 @@
     },
     {
       "path": "docs/15_服务器发布.md",
-      "bytes": 11808,
-      "sha256": "b53c6c3dcc9524e355d08a5525a30d7529b433e0b1a464ba5d063c6085631672"
+      "bytes": 12157,
+      "sha256": "5f0ec053a2f11a2d43cc05ac78549f28f4078dc74dcef9490fc988fc0abf1fec"
     },
     {
       "path": "docs/16_统一身份与局域网.md",
@@ -274,8 +274,8 @@
     },
     {
       "path": "docs/18_团队协同与跨月目标.md",
-      "bytes": 6819,
-      "sha256": "9b155007eedcca5296b2b08004d476b9a4752c06f98a08622c231ec4154f64af"
+      "bytes": 6927,
+      "sha256": "045eff07b461ea2c26ee8ac291467cb3a36d5b3f3e60a27b5afe2ae6af964d1d"
     },
     {
       "path": "docs/examples/README.md",
@@ -513,19 +513,24 @@
       "sha256": "29a7f8eb10d5d61860a9f2a620f7618517fbc6d5dde48f3c22ee8f307be5e8f3"
     },
     {
+      "path": "docs/validation/cycles-20261215/release.md",
+      "bytes": 4239,
+      "sha256": "db89fd2b7692e9f9a2f9c2d06c4999ff5b3c7f3e4c4be2834e69f5fc71dd99d7"
+    },
+    {
       "path": "docs/validation/cycles-20261215/requirements.md",
       "bytes": 6245,
       "sha256": "cc1371e44e3b01d4dd2372114f294e24120317ad3f673a73fc8fca0e81ac3acd"
     },
     {
       "path": "docs/validation/cycles-20261215/review.md",
-      "bytes": 8825,
-      "sha256": "6d5c78b90485d83e949310c0e36cd81d0fe74b1b4b02d9c145e8e6a36d259c5a"
+      "bytes": 8713,
+      "sha256": "12925bc3308eecfa8062fcacec6065bf7b608782e40834e8881f7525377ef316"
     },
     {
       "path": "docs/validation/cycles-20261215/verification.md",
-      "bytes": 4228,
-      "sha256": "0dc7331f1aa2d48a2d42ec4cee3bd7ce6ace912afc1f6cbe5b6abeb9dd9dd9b0"
+      "bytes": 4346,
+      "sha256": "b285fce95fa329a44f146957a4a4d5900581783a0705354ab47344e48a571343"
     },
     {
       "path": "docs/validation/directory-release-20261202/join-pending-1366.png",
