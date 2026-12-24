@@ -1354,8 +1354,8 @@
     },
     {
       "path": "web/css/xmas-auth.css",
-      "bytes": 11042,
-      "sha256": "2c066f08e17f75bbc7f48735f2af6fc00a7e051068b0224ad2dcf7c82b0cb4d4"
+      "bytes": 11210,
+      "sha256": "f78a7c517d1e63d7ede61a09f67db3c18f7bb0d5a8cb1f7a33b9b23dc642a3ad"
     },
     {
       "path": "web/index.html",
@@ -1469,8 +1469,8 @@
     },
     {
       "path": "web/js/views/auth.jsx",
-      "bytes": 17519,
-      "sha256": "cd8f1e4ea216cc8e95a5574052e64514ee5f9bd1bf135a1ca80a734d87c3f634"
+      "bytes": 17087,
+      "sha256": "4881be1a002de67189207a52a164c2861573107693f4654ddacfd7445823d43e"
     },
     {
       "path": "web/js/views/cards.jsx",

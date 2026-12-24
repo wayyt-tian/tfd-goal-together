@@ -252,24 +252,10 @@
   opacity: 1;
 }
 
-.auth-points.xmas-points {
-  margin-top: 4px;
-  gap: 10px;
-}
-
-.auth-points.xmas-points li {
-  color: rgba(255, 252, 246, .95);
-  font-size: 14px;
-}
-
-.auth-points.xmas-points .i {
-  width: 30px;
-  height: 30px;
-  padding: 6px;
-  border-radius: 10px;
-  color: #FFE08A;
-  background: rgba(255, 255, 255, .12);
-  border: 1px solid rgba(255, 224, 138, .22);
+.auth-brand.xmas-brand .xmas-wish {
+  margin-top: 6px;
+  color: #FFE9A8;
+  line-height: 1.85;
 }
 
 .xmas-floor-art {
@@ -515,8 +501,12 @@
     font-size: 13.5px;
     padding-right: 106px;
   }
-  .auth-points.xmas-points {
+  .auth-brand.xmas-brand .xmas-letter {
     display: none;
+  }
+  .auth-brand.xmas-brand .xmas-wish {
+    margin-top: 0;
+    line-height: 1.65;
   }
   .xmas-badge {
     padding: 4px 10px;
@@ -539,6 +529,25 @@
   }
   .xmas-card h1 {
     font-size: 21px;
+  }
+}
+
+@media (max-width: 359px) {
+  .auth-brand.xmas-brand {
+    padding-inline: 14px;
+  }
+  .auth-brand.xmas-brand h2,
+  .auth-brand.xmas-brand p {
+    padding-right: 94px;
+  }
+  .auth-brand.xmas-brand h2 {
+    font-size: 18px;
+  }
+  .auth-brand.xmas-brand > .xmas-ip-stage {
+    right: 2px;
+  }
+  .xmas-brand-top {
+    gap: 6px;
   }
 }
 

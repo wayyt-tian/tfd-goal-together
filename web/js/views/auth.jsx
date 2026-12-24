@@ -94,11 +94,7 @@ function MainFloorScene() {
   </Ui>;
 }
 
-function frame(session, inner, {
-  image = 'ip-full',
-  title = '圣诞快乐，一起把目标做成',
-  text = '岁末把每一份小进展都装进礼物盒，目标从公司一路拆到每个人，实时汇总、暖心同行。'
-} = {}) {
+function frame(session, inner, image = 'ip-full') {
   return <Ui as="div" className="auth xmas-auth">
     <Ui as="aside" className="auth-brand xmas-brand">
       <GarlandLights />
@@ -126,13 +122,9 @@ function frame(session, inner, {
           <Ui as="img" src={`/assets/brand/${image}.webp`} alt="" width="260" height="264" />
         </Ui>
       </Ui>
-      <Ui as="h2">{title}</Ui>
-      <Ui as="p">{text}</Ui>
-      <Ui as="ul" className="auth-points xmas-points">
-        <Ui as="li">{icon('goal')}{"看得见：我和哪些公司目标有关"}</Ui>
-        <Ui as="li">{icon('zap')}{"记得快：30 秒记一笔，自动汇总"}</Ui>
-        <Ui as="li">{icon('sparkles')}{"长得出：好点子随手建成新路径"}</Ui>
-      </Ui>
+      <Ui as="h2">共赴岁尾，共盼新程</Ui>
+      <Ui as="p" className="xmas-letter">忙得团团转时，一句“我来吧”。<br />到了饭点，一声“走，吃饭去”。<br />这些小小的惦记，暖了我们一整年。</Ui>
+      <Ui as="p" className="xmas-wish">愿岁末有热汤，也有笑声。<br />明年的路，我们还一起走。</Ui>
       <FloorScene />
     </Ui>
     <Ui as="main" className="auth-main xmas-main" id="main">
@@ -175,7 +167,7 @@ function bindForm(root, url, onAuthed, collect) {
 const field = (name, label, attrs = {}) => <Ui as="label" className="field"><Ui as="span">{label}</Ui><Ui as="input" name={name} {...attrs} /></Ui>;
 
 export async function renderAuth(app, session, onAuthed) {
-  const returnHint = currentResultsHash() && <p className="hint" data-results-login="">{icon('lock')}{session.demo ? '选择身份' : '登录'}后将返回分享的目标成果页，只显示当前账号有权查看的内容。</p>;
+  const returnHint = currentResultsHash() && <p className="hint" data-results-login="">{icon('lock')}{session.demo ? '选择身份' : '登录'}后会回到分享的成果页，只展示你有权查看的内容。</p>;
   if (session.demo && !location.hash.startsWith('#/activate') && !location.hash.startsWith('#/join')) {
     let personas = [],
       live = false;
@@ -188,16 +180,13 @@ export async function renderAuth(app, session, onAuthed) {
     if (personas.length) {
       renderInto(app, frame(session, <Ui as="div" className="auth-card xmas-card wide">
         <Ui as="p" className="eyebrow">{icon('sparkles')}{"演示模式 · 所有人物和数字都是虚构的"}</Ui>
-        <Ui as="h1">{"选一个身份，看看不同的人看到什么"}</Ui>
+        <Ui as="h1">{"选个身份，来和大家见见面"}</Ui>
         {returnHint}
-        <Ui as="p" className="muted">{"这家虚构公司有 63 位同事、5 个公司目标"}{live ? '；系统会每隔半分钟模拟一位同事更新进展，你可以观察页面实时“呼吸”' : ''}{"。"}</Ui>
+        <Ui as="p" className="muted">你可以随时切换身份，看看不同同事的日常。{live && '演示中每隔半分钟会模拟一位同事分享近况。'}</Ui>
         <Ui as="div" className="personas">{joinNodes(personas.map(p => <Ui as="button" type="button" className="persona" data-user={p.userId}>
           <Ui as="span" className="persona-tag">{esc(p.label)}</Ui><Ui as="b">{esc(p.name)}</Ui><Ui as="small">{esc(p.title || '')}{p.title && p.dept ? ' · ' : ''}{esc(p.dept || '')}</Ui><Ui as="span" className="persona-sum">{esc(p.summary)}</Ui>{icon('arrow-right', 'go')}</Ui>), '')}</Ui>
         <Ui as="p" className="form-error" role="alert" hidden={true} />
-      </Ui>, {
-        image: 'ip-happy',
-        title: '圣诞快乐，欢迎体验目标共创台'
-      }));
+      </Ui>, 'ip-happy'));
       app.querySelector('.personas').addEventListener('click', async event => {
         const button = event.target.closest('[data-user]');
         if (!button) return;
@@ -219,9 +208,9 @@ export async function renderAuth(app, session, onAuthed) {
   if (location.hash.startsWith('#/activate')) {
     const token = new URLSearchParams(location.hash.split('?')[1] || '').get('token');
     renderInto(app, frame(session, <Ui as="form" className="auth-card xmas-card" noValidate>
-      <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"圣诞暖心季 · 账号激活"}</Ui>
+      <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"账号激活与密码重置"}</Ui>
       <Ui as="h1">设置你的密码</Ui>
-      <Ui as="p" className="muted">链接仅能使用一次，生成后 30 分钟内有效。</Ui>
+      <Ui as="p" className="muted">这个链接只能用一次，请在生成后 30 分钟内设置好密码。</Ui>
       <Ui as="div" className="auth-body">
         {field('password', '新密码', { type: 'password', autoComplete: 'new-password', minLength: 10, maxLength: 128 })}
         {field('confirmPassword', '再次输入密码', { type: 'password', autoComplete: 'new-password', maxLength: 128 })}
@@ -241,9 +230,9 @@ export async function renderAuth(app, session, onAuthed) {
     const params = new URLSearchParams(location.hash.split('?')[1] || '');
     const token = params.get('t') || params.get('token') || '';
     renderInto(app, frame(session, <Ui as="form" className="auth-card xmas-card" data-join-form="" noValidate>
-      <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"圣诞暖心季 · 团队入驻"}</Ui>
-      <Ui as="h1">加入目标共创台</Ui>
-      <Ui as="p" className="muted">填写团队群内的 6 位入驻码与本人信息，核验通过后即可进入工作台。</Ui>
+      <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"新同事入驻"}</Ui>
+      <Ui as="h1">欢迎加入锅气家族</Ui>
+      <Ui as="p" className="muted">请填入团队群里的 6 位入驻码，再用你的姓名和手机号完成核验。</Ui>
       <Ui as="div" className="auth-body">
         {field('code', '6 位入驻码', { inputMode: 'numeric', maxLength: 6, placeholder: '请输入群内 6 位数字', autoComplete: 'one-time-code', autoFocus: true })}
         {field('name', '你的姓名', { maxLength: 30, placeholder: '与花名册一致的本人姓名', autoComplete: 'name' })}
@@ -260,7 +249,7 @@ export async function renderAuth(app, session, onAuthed) {
         renderInto(app, frame(session, <Ui as="div" className="auth-card xmas-card" data-join-pending="">
           <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"申请已收到"}</Ui>
           <Ui as="h1">入驻申请已提交</Ui>
-          <Ui as="p" className="muted">等待管理员确认后，使用刚才填写的手机号和密码即可登录，无需重新设置。你的登录密码不会向管理员展示。</Ui>
+          <Ui as="p" className="muted">团队确认后，就可以用刚才填写的手机号和密码登录了。审核时，其他人看不到你的密码。</Ui>
           <Ui as="a" className="btn primary xmas-submit block" href={location.pathname}>返回登录页</Ui>
         </Ui>));
         return;
@@ -280,9 +269,9 @@ export async function renderAuth(app, session, onAuthed) {
   }
   if (!session.configured) {
     renderInto(app, frame(session, <Ui as="form" className="auth-card xmas-card" noValidate>
-      <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"圣诞特别版 · 首次配置"}</Ui>
+      <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"初次见面"}</Ui>
       <Ui as="h1">设置公司负责人账号</Ui>
-      <Ui as="p" className="muted">首次配置后，在设置里建立组织、开通成员账号并创建公司目标。正式数据从空白开始。</Ui>
+      <Ui as="p" className="muted">先设置好第一个账号，就可以邀请同事们加入了。正式使用时不会带入演示数据。</Ui>
       <Ui as="div" className="auth-body">
         {field('name', '你的姓名', { maxLength: 30, autoComplete: 'name' })}
         {field('phone', '手机号（登录账号）', { inputMode: 'tel', maxLength: 20, autoComplete: 'tel' })}
@@ -301,9 +290,9 @@ export async function renderAuth(app, session, onAuthed) {
     return;
   }
   renderInto(app, frame(session, <Ui as="form" className="auth-card xmas-card" noValidate>
-    <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"圣诞特别版 · 暖心开跑"}</Ui>
-    <Ui as="h1">登录目标共创台</Ui>
-    <Ui as="p" className="muted">使用管理员为你开通的手机号和密码。</Ui>
+    <Ui as="span" className="xmas-eyebrow"><Ui as="span" className="xmas-dot-red" aria-hidden="true" />{"锅气家族 · 岁末问候"}</Ui>
+    <Ui as="h1">欢迎回来</Ui>
+    <Ui as="p" className="muted">这一年辛苦啦，能和你做同事真好。</Ui>
     {returnHint}
     <Ui as="div" className="auth-body">
       {field('phone', '手机号', { inputMode: 'tel', autoComplete: 'username', maxLength: 20, autoFocus: true })}
@@ -312,7 +301,7 @@ export async function renderAuth(app, session, onAuthed) {
     </Ui>
     <Ui as="button" type="submit" className="btn primary xmas-submit block">登录</Ui>
     <CardDivider />
-    <Ui as="p" className="muted small center">首次入驻可使用团队群内的统一入驻链接；忘记密码请联系管理员获取重置链接。</Ui>
+    <Ui as="p" className="muted small center">第一次来？请打开团队群里的入驻链接。<br />忘记密码？请找负责账号的同事要重置链接。</Ui>
   </Ui>));
   bindForm(app, '/api/login', onAuthed, f => ({ phone: f.phone.value.trim(), password: f.password.value }));
 }
