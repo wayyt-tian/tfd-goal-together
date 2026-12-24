@@ -14,7 +14,7 @@ function frame(inner) {
     </picture>
     <aside className="auth-brand">
       <div className="auth-date">2027 · 元旦</div>
-      <h2>共赴岁尾，共盼新程</h2>
+      <h2>温暖相伴，共启新程</h2>
       <p>忙得团团转时，一句“我来吧”。<br />到了饭点，一声“走，吃饭去”。<br />这些小小的惦记，暖了我们一整年。</p>
       <p>愿岁末有热汤，也有笑声。<br />明年的路，我们还一起走。</p>
     </aside>
