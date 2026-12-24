@@ -1,0 +1,553 @@
+.auth.xmas-auth {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(360px, 476px) minmax(0, 1fr);
+  background: #FFFBF5;
+}
+
+.auth-brand.xmas-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 50px 40px 64px;
+  color: #FFFDF9;
+  overflow: hidden;
+  background:
+    radial-gradient(520px 380px at 50% 42%, rgba(255, 206, 112, .22) 0%, rgba(255, 206, 112, 0) 70%),
+    radial-gradient(420px 320px at 12% 16%, rgba(201, 51, 56, .20) 0%, rgba(201, 51, 56, 0) 70%),
+    linear-gradient(162deg, #0D3525 0%, #154E37 48%, #1E6346 100%);
+}
+
+.auth-brand.xmas-brand::before {
+  display: none;
+}
+
+.auth-brand.xmas-brand > * {
+  position: relative;
+  z-index: 2;
+}
+
+.xmas-garland {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 54px;
+  z-index: 3 !important;
+  pointer-events: none;
+}
+
+.xmas-garland-svg {
+  width: 100%;
+  height: 54px;
+  display: block;
+}
+
+.xmas-bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: xmas-twinkle 2.6s ease-in-out infinite;
+}
+
+.xmas-bulb.b2 { animation-delay: .5s; }
+.xmas-bulb.b3 { animation-delay: 1.1s; }
+.xmas-bulb.b4 { animation-delay: 1.7s; }
+.xmas-bulb.b5 { animation-delay: 2.1s; }
+
+.xmas-snow {
+  position: absolute !important;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1 !important;
+}
+
+.xmas-flake {
+  position: absolute;
+  top: -16px;
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  left: var(--x, 10%);
+  border-radius: 50%;
+  background: rgba(255, 253, 245, var(--o, .72));
+  box-shadow: 0 0 8px rgba(255, 244, 214, .45);
+  animation: xmas-snowfall var(--d, 11s) linear var(--delay, 0s) infinite;
+}
+
+.xmas-snow-light .xmas-flake {
+  background: rgba(232, 184, 75, calc(var(--o, .45) * .65));
+  box-shadow: 0 0 6px rgba(255, 224, 150, .4);
+}
+
+.xmas-snow-light .xmas-flake.alt {
+  background: rgba(21, 78, 55, calc(var(--o, .32) * .42));
+  box-shadow: none;
+}
+
+.xmas-brand-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.auth-logo.xmas-logo {
+  position: relative;
+  display: inline-flex;
+  padding: 9px 15px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(7, 26, 18, .28);
+}
+
+.xmas-holly {
+  position: absolute;
+  right: -11px;
+  top: -10px;
+  width: 28px;
+  height: 24px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25));
+}
+
+.xmas-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #FFE9A8;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 225, 140, .38);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.xmas-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FF6B6E;
+  box-shadow: 0 0 8px rgba(255, 107, 110, .9);
+}
+
+.xmas-ip-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 10px 0 4px;
+  min-height: 268px;
+}
+
+.xmas-halo {
+  position: absolute;
+  width: 246px;
+  height: 246px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 150, .34) 0%, rgba(255, 195, 77, .12) 48%, rgba(255, 195, 77, 0) 74%);
+  pointer-events: none;
+}
+
+.xmas-wreath-ring {
+  position: absolute;
+  width: 238px;
+  height: 238px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 225, 148, .42);
+  pointer-events: none;
+  animation: xmas-slow-spin 42s linear infinite;
+}
+
+.xmas-star {
+  position: absolute;
+  color: #FFE08A;
+  pointer-events: none;
+  animation: xmas-twinkle 3.2s ease-in-out infinite;
+}
+
+.xmas-star.s1 { width: 18px; height: 18px; top: 18px; left: 14%; animation-delay: .2s; }
+.xmas-star.s2 { width: 13px; height: 13px; top: 48px; right: 16%; animation-delay: 1.1s; color: #FFFFFF; }
+.xmas-star.s3 { width: 16px; height: 16px; bottom: 42px; left: 11%; animation-delay: 1.9s; color: #FFB3B5; }
+.xmas-star.s4 { width: 14px; height: 14px; bottom: 64px; right: 12%; animation-delay: .7s; }
+
+.xmas-bauble {
+  position: absolute;
+  top: 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: xmas-sway 5s ease-in-out infinite;
+}
+
+.xmas-bauble::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -28px;
+  width: 1.5px;
+  height: 28px;
+  margin-left: -.75px;
+  background: rgba(255, 225, 148, .55);
+}
+
+.xmas-bauble::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .58);
+}
+
+.xmas-bauble.left {
+  left: 22%;
+  background: radial-gradient(circle at 35% 30%, #FF8285, #C93338 72%, #8F1B1F);
+  box-shadow: 0 6px 14px rgba(201, 51, 56, .35);
+}
+
+.xmas-bauble.right {
+  right: 21%;
+  top: 38px;
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at 35% 30%, #FFF0B3, #E8B84B 70%, #B3811A);
+  box-shadow: 0 6px 14px rgba(232, 184, 75, .35);
+  animation-delay: 1.4s;
+}
+
+.auth-ip.xmas-ip {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+}
+
+.auth-ip.xmas-ip img {
+  width: 226px;
+  height: auto;
+  animation: float 6s ease-in-out infinite;
+  filter: drop-shadow(0 18px 28px rgba(6, 28, 19, .38));
+}
+
+.auth-brand.xmas-brand h2 {
+  font-size: 26px;
+  line-height: 1.32;
+  letter-spacing: -.01em;
+  color: #FFFFFF;
+}
+
+.auth-brand.xmas-brand p {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: rgba(255, 251, 242, .88);
+  opacity: 1;
+}
+
+.auth-points.xmas-points {
+  margin-top: 4px;
+  gap: 10px;
+}
+
+.auth-points.xmas-points li {
+  color: rgba(255, 252, 246, .95);
+  font-size: 14px;
+}
+
+.auth-points.xmas-points .i {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 10px;
+  color: #FFE08A;
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 224, 138, .22);
+}
+
+.xmas-floor-art {
+  position: absolute !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 62px;
+  pointer-events: none;
+  z-index: 1 !important;
+}
+
+.xmas-floor-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.auth-main.xmas-main {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: 40px 28px 64px;
+  overflow: hidden;
+  background:
+    radial-gradient(880px 520px at 88% 8%, rgba(255, 226, 179, .45) 0%, rgba(255, 226, 179, 0) 62%),
+    radial-gradient(640px 440px at 12% 88%, rgba(212, 236, 225, .52) 0%, rgba(212, 236, 225, 0) 65%),
+    #FFFBF5;
+}
+
+.auth-main.xmas-main > :not(.xmas-snow):not(.xmas-main-floor) {
+  position: relative;
+  z-index: 2;
+}
+
+.xmas-main-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: .9;
+}
+
+.xmas-main-floor svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.auth-card.xmas-card {
+  position: relative;
+  overflow: hidden;
+  padding: 36px 34px 30px;
+  border-radius: 26px;
+  border: 1px solid #F0E6D8;
+  background: rgba(255, 255, 255, .96);
+  box-shadow:
+    0 2px 6px rgba(15, 53, 37, .04),
+    0 18px 46px rgba(15, 53, 37, .09);
+}
+
+.auth-card.xmas-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #C93338 0 12px,
+    #FFF8EC 12px 18px,
+    #1A5C40 18px 30px,
+    #FFF8EC 30px 36px
+  );
+}
+
+.xmas-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #165039;
+  background: #EAF4EF;
+  border: 1px solid #CDE4D9;
+}
+
+.xmas-eyebrow .xmas-dot-red {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #C93338;
+}
+
+.xmas-card h1 {
+  color: #1B2B24;
+  font-size: 25px;
+  letter-spacing: -.015em;
+}
+
+.xmas-card .field input:focus {
+  border-color: #1E6346;
+  box-shadow: 0 0 0 3px rgba(30, 99, 70, .14);
+}
+
+.xmas-submit.btn.primary {
+  background: linear-gradient(135deg, #D93B3F 0%, #B8272C 100%);
+  box-shadow: 0 6px 16px rgba(184, 39, 44, .28), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+
+.xmas-submit.btn.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #E24448 0%, #C22C31 100%);
+  box-shadow: 0 8px 22px rgba(184, 39, 44, .36), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+
+.xmas-card-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  color: #C9B9A3;
+}
+
+.xmas-card-divider::before,
+.xmas-card-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #EFE4D4;
+}
+
+.xmas-card-divider svg {
+  width: 14px;
+  height: 14px;
+  color: #C93338;
+  opacity: .75;
+}
+
+.xmas-card .persona {
+  border-color: #E8DFD2;
+}
+
+.xmas-card .persona:hover {
+  border-color: #C93338;
+  box-shadow: 0 8px 22px rgba(15, 53, 37, .09);
+}
+
+.xmas-card .persona-tag {
+  color: #165039;
+  background: #EAF4EF;
+}
+
+.xmas-card .persona .go {
+  color: #C93338;
+}
+
+.xmas-main .mode-links {
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.xmas-main .mode-links a[aria-current=page] {
+  color: #165039;
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; filter: brightness(1.05); }
+  50% { opacity: .48; filter: brightness(.85); }
+}
+
+@keyframes xmas-snowfall {
+  0% { transform: translate3d(0, -10px, 0); }
+  50% { transform: translate3d(14px, 52vh, 0); }
+  100% { transform: translate3d(-8px, 108vh, 0); }
+}
+
+@keyframes xmas-slow-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes xmas-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@media (max-width: 900px) {
+  .auth.xmas-auth {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .auth-brand.xmas-brand {
+    min-height: 196px;
+    padding: 36px 22px 24px;
+    gap: 10px;
+  }
+  .xmas-garland {
+    height: 36px;
+  }
+  .xmas-garland-svg {
+    height: 36px;
+  }
+  .auth-brand.xmas-brand > .xmas-ip-stage {
+    position: absolute;
+    right: 12px;
+    bottom: 6px;
+    margin: 0;
+    min-height: 0;
+    width: 104px;
+    height: 104px;
+  }
+  .xmas-halo {
+    width: 96px;
+    height: 96px;
+  }
+  .xmas-wreath-ring,
+  .xmas-bauble,
+  .xmas-star.s1,
+  .xmas-star.s3,
+  .xmas-star.s4,
+  .xmas-floor-art {
+    display: none;
+  }
+  .auth-ip.xmas-ip {
+    inset: auto;
+  }
+  .auth-ip.xmas-ip img {
+    width: 92px;
+  }
+  .auth-brand.xmas-brand h2 {
+    font-size: 20px;
+    padding-right: 106px;
+  }
+  .auth-brand.xmas-brand p {
+    font-size: 13.5px;
+    padding-right: 106px;
+  }
+  .auth-points.xmas-points {
+    display: none;
+  }
+  .xmas-badge {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .auth-main.xmas-main {
+    padding: 20px 14px 48px;
+    align-content: start;
+    align-items: start;
+  }
+  .xmas-main-floor {
+    height: 36px;
+  }
+}
+
+@media (max-width: 760px) {
+  .auth-card.xmas-card {
+    padding: 26px 20px 22px;
+    border-radius: 22px;
+  }
+  .xmas-card h1 {
+    font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-flake,
+  .xmas-bulb,
+  .xmas-star,
+  .xmas-bauble,
+  .xmas-wreath-ring {
+    animation: none !important;
+  }
+}

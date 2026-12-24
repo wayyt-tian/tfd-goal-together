@@ -69,6 +69,7 @@ const { startServer, ok, run } = require('./test-helpers.cjs');
           ownerId: ids.ic,
           memberIds: [ids.collab]
         })).result.id;
+        await s.database.run('UPDATE goals SET created_at=? WHERE id=?', '2026-12-01T02:00:00.000Z', rollupChild);
 
         // 异构单位目标若强行传 rollup 应被拒绝
         assert.equal((await call('owner', 'POST', '/api/goals', {
