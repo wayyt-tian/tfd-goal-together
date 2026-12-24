@@ -1329,8 +1329,8 @@
     },
     {
       "path": "web/css/auth.css",
-      "bytes": 5185,
-      "sha256": "f027284378eda8b65add77df92d182ab1d2ffb1cfb7d8d22f8fd4cddbe5d1d4d"
+      "bytes": 5509,
+      "sha256": "3cd574fe245a36834b947c6891a3cd319229678cf647891d46a60f6a3876fcb1"
     },
     {
       "path": "web/css/cycles.css",
@@ -1479,8 +1479,8 @@
     },
     {
       "path": "web/js/views/auth.jsx",
-      "bytes": 9902,
-      "sha256": "752a2ea2cf4e9dc403dd49a9b3eb3fe9af4d5cda24b584dd95db245463ef7540"
+      "bytes": 10108,
+      "sha256": "156eeeb568107a7f7347af82a000036b55e9f9c50fff29d5a0b15706c2ea56c9"
     },
     {
       "path": "web/js/views/cards.jsx",

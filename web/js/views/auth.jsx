@@ -13,9 +13,10 @@ function frame(inner) {
       <img src={lake} alt="" fetchPriority="high" />
     </picture>
     <aside className="auth-brand">
-      <div className="auth-date">2026 · 圣诞</div>
-      <h2>感谢这一年的同行</h2>
-      <p>愿岁末有闲暇，新年有期待。</p>
+      <div className="auth-date">2027 · 元旦</div>
+      <h2>共赴岁尾，共盼新程</h2>
+      <p>忙得团团转时，一句“我来吧”。<br />到了饭点，一声“走，吃饭去”。<br />这些小小的惦记，暖了我们一整年。</p>
+      <p>愿岁末有热汤，也有笑声。<br />明年的路，我们还一起走。</p>
     </aside>
     <main className="auth-main" id="main">
       <div className="auth-panel">
