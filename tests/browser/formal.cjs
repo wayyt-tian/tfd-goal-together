@@ -12,15 +12,26 @@ const {workbook}=require('../fixtures/directory.cjs');
  async function pageFor(){const context=await browser.newContext({viewport:{width:1366,height:900},timezoneId:'Asia/Shanghai',reducedMotion:'reduce'});contexts.push(context);const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));return p;}
  const page=await pageFor();let member,admin,root,child,memberId;
  const dialog=()=>page.locator('dialog[open]').last();
+ async function expectNoModeSwitch(p,ready){
+  await expect(p.locator(ready).first()).toBeVisible();
+  await expect(p.locator('[aria-label="使用模式"], [data-act=switch-mode], a[href^="/demo"]')).toHaveCount(0);
+  await expect(p.getByText('体验演示',{exact:true})).toHaveCount(0);
+ }
  async function api(p,method,url,body){const session=await (await p.request.get(s.origin+'/formal/api/session')).json();const response=await p.request.fetch(s.origin+'/formal'+url,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},data:body});const data=await response.json();assert.equal(response.status(),200,data.error);return data;}
  async function createUser(name,phone,role='member'){
   await page.goto(s.origin+'/formal/#/admin/members');await page.locator('[data-act=add-user]').click();await dialog().locator('[name=name]').fill(name);await dialog().locator('[name=phone]').fill(phone);await dialog().locator('[name=role]').selectOption(role);await dialog().locator('[data-submit]').click();
   const link=await page.locator('.activation-link').inputValue();await dialog().locator('[data-close]').last().click();
-  const p=await pageFor();await p.goto(link);await p.locator('[name=password]').fill('虚构浏览器正式密码1234');await p.locator('[name=confirmPassword]').fill('虚构浏览器正式密码1234');await p.locator('[type=submit]').click();await p.waitForURL(/\/formal\/$/);await p.locator('[name=phone]').fill(phone);await p.locator('[name=password]').fill('虚构浏览器正式密码1234');await p.locator('[type=submit]').click();await p.waitForSelector('.page');return p;
+  const p=await pageFor();await p.goto(link);
+  await expectNoModeSwitch(p,'[name=confirmPassword]');
+  await p.locator('[name=password]').fill('虚构浏览器正式密码1234');await p.locator('[name=confirmPassword]').fill('虚构浏览器正式密码1234');await p.locator('[type=submit]').click();await p.waitForURL(/\/formal\/$/);
+  await expectNoModeSwitch(p,'[name=phone]');
+  await expect(p.getByRole('heading',{level:1,name:'目标共创台',exact:true})).toBeVisible();
+  await expect(p.locator('body')).not.toContainText('这一年辛苦啦，能和你做同事真好');
+  await p.locator('[name=phone]').fill(phone);await p.locator('[name=password]').fill('虚构浏览器正式密码1234');await p.locator('[type=submit]').click();await p.waitForSelector('.page');return p;
  }
  try {await run('正式模式浏览器完整流程',[
-  ['首次配置及正式/演示入口',async()=>{
-   await page.goto(s.origin);await page.waitForURL('**/formal/');await page.waitForSelector('.mode-links');assert.equal(await page.locator('.mode-links a').count(),2);
+  ['首次配置不展示模式切换入口',async()=>{
+   await page.goto(s.origin);await page.waitForURL('**/formal/');await expectNoModeSwitch(page,'[name=setupToken]');
    await page.screenshot({path:path.join(evidence,'formal-setup.png'),fullPage:true});
    await page.locator('[name=name]').fill('虚构浏览器正式负责人');await page.locator('[name=phone]').fill('13900009301');await page.locator('[name=password]').fill('虚构浏览器正式密码1234');await page.locator('[name=confirmPassword]').fill('虚构浏览器正式密码1234');await page.locator('[name=setupToken]').fill(JSON.parse(fs.readFileSync(path.join(s.dir,'formal/setup-token.json'))).token);
    await page.locator('[type=submit]').click();await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);assert.equal(await page.locator('.nav a').count(),4);
@@ -98,8 +109,11 @@ const {workbook}=require('../fixtures/directory.cjs');
    await member.goto(s.origin+'/formal/#/account');await member.waitForSelector('.account-password');await member.locator('[name=currentPassword]').fill('虚构浏览器正式密码1234');await member.locator('[name=password]').fill('虚构浏览器修改密码1234');await member.locator('[name=confirmPassword]').fill('虚构浏览器修改密码1234');await member.locator('button[type=submit]').click();await member.waitForSelector('.auth-card');await member.locator('[name=phone]').fill('13900009302');await member.locator('[name=password]').fill('虚构浏览器修改密码1234');await member.locator('[type=submit]').click();await member.waitForSelector('.page');
   }],
   ['模式切换保留各自登录态，演示数据不会带入正式',async()=>{
-   await page.locator('.me-menu summary').click();await page.locator('[data-act=switch-mode]').click();await page.waitForURL('**/demo/');await page.locator('[data-user]').first().click();await page.waitForSelector('.demo-ribbon');
-   await page.locator('.me-menu summary').click();await page.locator('[data-act=switch-mode]').click();await page.waitForURL('**/formal/');await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);const goals=(await api(page,'GET','/api/bootstrap')).data.goals;assert.equal(goals.filter(g=>!g.parentId).length,1);
+   const switchMode=page.locator('.me-menu [data-act=switch-mode]');
+   await page.locator('.me-menu summary').click();await expect(switchMode).toHaveText('体验演示');await switchMode.click();await page.waitForURL('**/demo/');
+   await expectNoModeSwitch(page,'[data-user]');
+   await page.locator('[data-user]').first().click();await page.waitForSelector('.demo-ribbon');
+   await page.locator('.me-menu summary').click();await expect(switchMode).toHaveText('切换到正式使用');await switchMode.click();await page.waitForURL('**/formal/');await page.waitForSelector('.page');assert.equal(await page.locator('.demo-ribbon').count(),0);const goals=(await api(page,'GET','/api/bootstrap')).data.goals;assert.equal(goals.filter(g=>!g.parentId).length,1);
   }],
   ['直接打开动态筛选并登录，异步页面可恢复且不报错',async()=>{
    const direct=await pageFor();await direct.goto(s.origin+'/formal/#/pulse?filter=mine');

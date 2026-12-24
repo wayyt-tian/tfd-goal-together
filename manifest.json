@@ -249,8 +249,8 @@
     },
     {
       "path": "docs/14_正式模式与账号管理.md",
-      "bytes": 11640,
-      "sha256": "191dba18e38d256b0e47f492c5aae278256fedb83c78ecd52fb248a678ab9eec"
+      "bytes": 11751,
+      "sha256": "6326e78d208c2e14c482b7edf62604000233da90a34ae0ff42e4100043aa0e9d"
     },
     {
       "path": "docs/15_服务器发布.md",
@@ -1099,8 +1099,8 @@
     },
     {
       "path": "tests/browser/formal.cjs",
-      "bytes": 13279,
-      "sha256": "c943ed8622b4c7485b0c54b7591375b05f29302b69dc58ecc6769a2fd487a66b"
+      "bytes": 14012,
+      "sha256": "8cee3fa1e89aac71942777d82a3dbc7bff4312d26d42150c9785ae8a70c73c5b"
     },
     {
       "path": "tests/browser/goal-cycles.cjs",
@@ -1324,8 +1324,13 @@
     },
     {
       "path": "web/css/app.css",
-      "bytes": 105883,
-      "sha256": "fa8ccef15a9d01f88d92ef7079fd9b61ff6e479fdf3a964e82fba0999e353011"
+      "bytes": 102961,
+      "sha256": "cb65b9fe2d89825bfba5ea199f7849284ff983a58d93bccf6d6e4ad296f6ba2a"
+    },
+    {
+      "path": "web/css/auth.css",
+      "bytes": 5185,
+      "sha256": "f027284378eda8b65add77df92d182ab1d2ffb1cfb7d8d22f8fd4cddbe5d1d4d"
     },
     {
       "path": "web/css/cycles.css",
@@ -1353,9 +1358,14 @@
       "sha256": "49e12111ef87b4a4dddea9abc66bf3b9af8f09fafc90b4ecb85f554e96d967a4"
     },
     {
-      "path": "web/css/xmas-auth.css",
-      "bytes": 11210,
-      "sha256": "f78a7c517d1e63d7ede61a09f67db3c18f7bb0d5a8cb1f7a33b9b23dc642a3ad"
+      "path": "web/images/winter-lake-small.webp",
+      "bytes": 175764,
+      "sha256": "a93788f895ef964d5c47ede7ab1ba8e18b21f7b180c53b3e816d9063bd06961e"
+    },
+    {
+      "path": "web/images/winter-lake.webp",
+      "bytes": 490796,
+      "sha256": "d4539ed607e73c30e8d1bf02ffff7e615d9c538f73321b3aaafdc088d08a71d7"
     },
     {
       "path": "web/index.html",
@@ -1399,8 +1409,8 @@
     },
     {
       "path": "web/js/modes.jsx",
-      "bytes": 839,
-      "sha256": "f44b01723b8febf375fb4e6d6d2c300090ef364a5ea26583d34823ad9ad6a718"
+      "bytes": 342,
+      "sha256": "8dc9fe0755d54034834bb979112f89ded36f73a93f6ddbb28ca20b46975c1ba9"
     },
     {
       "path": "web/js/month-filter.jsx",
@@ -1469,8 +1479,8 @@
     },
     {
       "path": "web/js/views/auth.jsx",
-      "bytes": 17087,
-      "sha256": "4881be1a002de67189207a52a164c2861573107693f4654ddacfd7445823d43e"
+      "bytes": 9902,
+      "sha256": "752a2ea2cf4e9dc403dd49a9b3eb3fe9af4d5cda24b584dd95db245463ef7540"
     },
     {
       "path": "web/js/views/cards.jsx",

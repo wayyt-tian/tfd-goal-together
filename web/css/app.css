@@ -765,24 +765,6 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
 .celebrate.in .confetti i { animation: confetti 2.8s cubic-bezier(.3, .6, .5, 1) calc(var(--i) * 45ms) forwards; }
 
 /* ---------- 登录 ---------- */
-.auth { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 460px) minmax(0, 1fr); }
-.auth-brand { position: relative; display: flex; flex-direction: column; gap: 16px; padding: 40px 40px 36px; color: #fff; overflow: hidden; background: linear-gradient(165deg, #FF8246 0%, #FF5F24 52%, #EF4A1A 100%); }
-.auth-brand::before { content: ''; position: absolute; width: 520px; height: 520px; left: -160px; bottom: -220px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 195, 77, .45), rgba(255, 195, 77, 0) 70%); animation: drift 16s ease-in-out infinite alternate; }
-.auth-brand > * { position: relative; }
-.auth-logo { align-self: flex-start; display: inline-flex; padding: 10px 16px; border-radius: 14px; background: #fff; box-shadow: 0 6px 16px rgba(120, 30, 0, .18); }
-.auth-logo img { width: 170px; height: auto; display: block; }
-.auth-ip { display: flex; justify-content: center; margin: 8px 0 4px; }
-.auth-ip img { width: 230px; height: auto; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 16px 24px rgba(120, 30, 0, .25)); }
-.auth-brand h2 { font-size: 26px; }
-.auth-brand p { opacity: .92; font-size: 15px; }
-.auth-points { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; }
-.auth-points li { display: flex; align-items: center; gap: 10px; }
-.auth-points .i { width: 30px; height: 30px; padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, .18); box-sizing: border-box; }
-.auth-main { display: grid; place-items: center; padding: 40px 24px; }
-.auth-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 32px; background: #fff; border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow-2); animation: page-in .4s var(--ease); }
-.auth-card.wide { width: min(780px, 100%); }
-.auth-card h1 { font-size: 24px; }
-.auth-body { display: flex; flex-direction: column; gap: 14px; margin: 4px 0; }
 .personas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 4px; }
 .persona { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 44px 16px 18px; border: 1.5px solid #EDE3D9; border-radius: 18px; background: #fff; text-align: left; color: var(--ink); transition: border-color .15s, transform .2s var(--ease), box-shadow .2s; }
 .persona:hover { border-color: var(--brand-2); transform: translateY(-2px); box-shadow: var(--shadow-2); }
@@ -833,17 +815,6 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
   .gh-side .ring { width: 84px; height: 84px; }
   .gh-facts { flex: 1; }
   .team-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .auth { grid-template-columns: minmax(0, 1fr); }
-  .auth-brand { padding: 22px 22px 20px; gap: 10px; }
-  .auth-brand::before { display: none; }
-  .auth-logo { padding: 7px 12px; border-radius: 12px; }
-  .auth-logo img { width: 124px; }
-  .auth-ip { position: absolute; right: 12px; bottom: 6px; margin: 0; }
-  .auth-ip img { width: 96px; }
-  .auth-brand h2 { font-size: 20px; padding-right: 100px; }
-  .auth-brand p { font-size: 13.5px; padding-right: 100px; }
-  .auth-points { display: none; }
-  .auth-main { padding: 20px 14px 40px; align-items: start; }
 }
 @media (max-width: 760px) {
   :root { --top: 54px; }
@@ -939,8 +910,6 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
   .persona small, .persona-sum { grid-column: 1 / -1; }
   .persona-sum { font-size: 13px; margin-top: 0; }
   .persona .go { top: 50%; transform: translateY(-50%); }
-  .auth-card h1 { font-size: 20px; }
-  .auth-card { padding: 22px 18px; border-radius: 22px; }
   .ev { padding: 12px 12px 8px; gap: 10px; grid-template-columns: 32px minmax(0, 1fr); }
   .team-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px; }
   .team-stats .stat-tile { padding: 10px 8px; border-radius: 14px; align-items: center; text-align: center; }
@@ -979,9 +948,6 @@ dialog.sheet.closing::backdrop { animation: fade-out .16s ease-in forwards; }
 }
 
 /* 正式使用：沿用原有页面与表单尺度。 */
-.mode-links { display:flex; gap:20px; width:min(100%,460px); margin:0 auto 24px; font-size:14px; }
-.mode-links a { padding:8px 0; color:var(--muted); text-underline-offset:6px; }
-.mode-links a[aria-current=page] { color:var(--brand-ink); font-weight:700; text-decoration:underline; }
 .account-page { max-width:920px; }
 .account-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; margin:16px 0; }
 .account-facts dt { font-size:13px; color:var(--muted); }
